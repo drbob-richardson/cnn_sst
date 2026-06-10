@@ -92,6 +92,14 @@ A single mechanism thus plays two roles at once, which is the conceptual heart o
 
 The regularization side of the mask connects it to a long line of input-masking methods. Dropout randomly masks units during training to prevent overfitting \citep{Hinton2012Dropout,Srivastava2014Dropout}, and its spatial CNN variants---spatial dropout \citep{Tompson2015SpatialDropout,Wu2015DropoutCNN}, Cutout \citep{DeVries2017Cutout}, and random erasing \citep{Zhong2020RandomErasing}---mask contiguous regions to encourage robustness to occlusion. Beyond random masking, partial convolution \citep{Liu2018PartialConv} and gated convolution \citep{Yu2019GatedConv} handle genuinely missing data or selectively attend to informative locations, and gated mechanisms recur in generative audio and language models \citep{Oord2016WaveNet,Dauphin2017GLU} and in environmental prediction \citep{Zhang2024GatedRain}; layer masking \citep{Balasubramanian2023LayerMasking} applies learned masks at intermediate layers to limit the distribution shift masked inputs induce. Our mask differs from all of these in two ways: the masking pattern is \emph{learned and fixed} rather than random, and it is \emph{spatially regularized} so that its pattern is interpretable as attribution rather than serving robustness alone.
 
+\paragraph{Contributions.} This paper makes three contributions.
+\begin{itemize}
+  \setlength{\itemsep}{2pt}
+  \item \textbf{An in-model spatial attribution method with a regularization character.} The TV-Mask is a learnable, jointly-trained input gate whose values double as a spatial importance map. Because it multiplicatively attenuates inputs, it simultaneously acts as a structured, learned form of dropout, and we show it preserves---and can slightly improve---predictive accuracy rather than trading it away.
+  \item \textbf{A robust comparison of in-model and post-hoc attribution.} On synthetic data with known ground truth and on reanalysis data, we benchmark the method against both learned in-model gates ($L_0$, stochastic gates, spatial attention) and post-hoc methods (saliency, integrated gradients, gradient SHAP, Grad-CAM), over many seeds and with paired significance tests, and report a faithfulness--accuracy frontier.
+  \item \textbf{Total variation as a modular prior for existing in-model gates.} The smoothness term is not specific to our gate: applied as a drop-in add-on to $L_0$ and stochastic gates it improves \emph{their} faithfulness as well, identifying TV as a general structured-sparsity prior for learned spatial attribution rather than a feature of one architecture.
+\end{itemize}
+
 \subsection{Finding important inputs, and the risk of assuming linearity}
 
 Identifying which inputs a model relies on has a different standard answer in each modeling tradition. In linear and generalized-linear models the regression coefficients \emph{are} the importance scores, and sparse or structured penalties---the lasso, the fused lasso, and their spatial relatives \citep{Tibshirani1996Lasso,Tibshirani2005FusedLasso}---select a small, often spatially coherent, set of active inputs. Gaussian-process models read importance from estimated length-scales (automatic relevance determination), and tree ensembles from split-based or permutation importance. What unites the statistical members of this list is that they locate important inputs \emph{under an assumed functional form}, most often a linear one.
@@ -146,6 +154,14 @@ All regularization terms are normalized by the number of spatial units (or pairs
 
 \paragraph{A structured-sparsity prior.}
 The two penalties in \eqref{eq:loss1} together impose a \emph{structured-sparsity} prior on the mask: the sparsity term limits the number of active locations, while the total-variation term couples neighbouring locations so that active regions are spatially contiguous rather than scattered. This is precisely the prior underlying the fused lasso \citep{Tibshirani2005FusedLasso} and total-variation denoising \citep{ROF1992}, and is equivalent to a maximum-a-posteriori estimate under a Laplacian Markov-random-field smoothness prior combined with a sparsity-inducing marginal---a combination long used for spatial regularization in statistics. What is new here is the \emph{target} of the prior: rather than regularizing regression coefficients or a post-hoc per-image perturbation mask \citep{Fong2017MeaningfulPerturbation,Dabkowski2017RealTime}, or a per-token attention transform \citep{Martins2020TVMax}, we regularize a single, globally-learned, in-model attribution gate that is trained jointly with the predictor. In Section~\ref{sec:sim} we show on ground-truth data that the smoothness term measurably improves attribution faithfulness, and that this benefit is not specific to our gate but transfers to other learned gates ($L_0$, STG) as a modular add-on.
+
+\paragraph{A modular smoothness term for any gate.}
+Because total variation is defined on any spatial map, the TV penalty is not tied to our sigmoid mask: it can be attached to \emph{any} in-model gate. Let a gate produce an expected spatial map $m_g\in[0,1]^{H\times W}$---for the $L_0$/hard-concrete gate this is the location-wise gate-open probability, and for the stochastic gate (STG) the location-wise mean $\mu$. We simply add
+\[
+\lambda_{\text{TV}}\cdot\mathrm{TV}(m_g),\qquad
+\mathrm{TV}(m_g)=\frac{1}{|\mathcal N|}\sum_{(i,j)\in\mathcal N}\lvert m_{g,i}-m_{g,j}\rvert,
+\]
+to that gate's existing training objective, leaving its own sparsity mechanism unchanged and only coupling neighbouring locations. The result is a ``$+\,$TV'' variant of each gate that we compare against its sparsity-only counterpart in Section~\ref{sec:sim}; Table~\ref{tab:lambda} lists the sparsity settings swept for each.
 
 
 \subsection{Temperature Annealing}
@@ -344,6 +360,25 @@ Mask (sparsity only) & 0.453 & 0.000 & 0.723 & 0.631 & $10^{-4}$ \\
 \end{figure}
 
 \subsection{The smoothness prior transfers across gates}
+
+\begin{table}[htbp]
+\centering
+\caption{The four sparsity settings behind the marker sizes in Figures~\ref{fig:sim-modular}
+  and~\ref{fig:sim-frontier}. Marker size increases with the sparsity weight $\lambda$; each gate is
+  swept over its own natural range, and $L_0$ and STG share a grid.}
+\label{tab:lambda}
+\begin{tabular}{ccc}
+\toprule
+\textbf{Marker size (sparsity level)} & \textbf{TV-Mask $\lambda$} & \textbf{$L_0$ / STG $\lambda$} \\
+\midrule
+1 (smallest) & 0.02 & 0.25 \\
+2            & 0.05 & 0.5  \\
+3            & 0.10 & 1.0  \\
+4 (largest)  & 0.30 & 4.0  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 Because total variation regularizes any differentiable spatial map, it can be added to other
 in-model gates as a modular term. We swept the \emph{sparsity weight}---the coefficient
 $\lambda_{\mathrm{sp}}$ on the sparsity penalty in \eqref{eq:loss1} (for $L_0$/STG, the weight on
@@ -364,7 +399,7 @@ supplement.
   \centering
   \includegraphics[width=0.72\textwidth]{sim1_modular_tv.png}
   \caption{The total-variation penalty as a modular faithfulness prior. Each point is one gate at
-    one sparsity weight $\lambda$ (labelled; each gate is swept over its own natural range); the
+    one sparsity setting; marker size encodes the four settings (Table~\ref{tab:lambda}), and the
     vertical axis is the change in signal IoU from adding TV. Every point lies at or above zero
     (TV never hurts faithfulness), and the three gates ($L_0$, STG, and our Mask) fall on a common
     curve: the gain is largest where the base gate localizes worst (small $\lambda$, dense mask) and
@@ -388,11 +423,11 @@ predictive signal and---through the TV prior---keeps the attribution spatially c
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.75\textwidth]{sim1_frontier.png}
-  \caption{Faithfulness--accuracy frontier as the sparsity weight is varied (TV on). Each point is
-    labelled with its sparsity weight $\lambda$ (larger $\lambda$ = sparser mask), and each gate is
-    swept over its own $\lambda$ range. Sparsity-only gates occupy the high-IoU, low-F1 region; the
-    TV-Mask occupies the high-F1 region they cannot reach, at strong signal IoU and zero distractor
-    overlap.}
+  \caption{Faithfulness--accuracy frontier as the sparsity weight is varied (TV on). Marker size
+    encodes the four sparsity settings (Table~\ref{tab:lambda}; larger marker = sparser mask), and
+    each gate is swept over its own $\lambda$ range. Sparsity-only gates occupy the high-IoU, low-F1
+    region; the TV-Mask occupies the high-F1 region they cannot reach, at strong signal IoU and zero
+    distractor overlap.}
   \label{fig:sim-frontier}
 \end{figure}
 

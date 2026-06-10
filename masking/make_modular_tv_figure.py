@@ -13,6 +13,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from masking.make_sim1_figures import LAM4, _size, _size_legend  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 df = pd.read_csv(REPO_ROOT / "results" / "sim_lambda_sweep.csv")
 
@@ -22,17 +25,16 @@ fig, ax = plt.subplots(figsize=(6.8, 4.8))
 for m, (c, mk, lab) in styles.items():
     base = df[(df.method == m) & (df.tv == 0.0)].groupby("lam")["iou_true"].mean()
     tvon = df[(df.method == m) & (df.tv == 0.05)].groupby("lam")["iou_true"].mean()
-    j = base.index.intersection(tvon.index)
-    ax.scatter(base[j], (tvon[j] - base[j]), color=c, marker=mk, s=60, label=lab, zorder=3)
-    for lam in j:                                                     # label the sparsity weight at each point
-        ax.annotate(rf"$\lambda$={lam:g}", (base[lam], tvon[lam] - base[lam]),
-                    textcoords="offset points", xytext=(5, 3), fontsize=6.5, color=c)
+    j = [l for l in LAM4[m] if l in base.index and l in tvon.index]   # the four size-coded settings
+    ax.scatter([base[l] for l in j], [tvon[l] - base[l] for l in j], color=c, marker=mk,
+               s=[_size(m, l) for l in j], label=lab, zorder=3, edgecolor="white", linewidth=0.6)
 ax.axhline(0, color="gray", lw=1, ls=":")
-ax.set_xlabel(r"Signal IoU of the base gate, no TV (point label = sparsity weight $\lambda$)")
+ax.set_xlabel(r"Signal IoU of the base gate, no TV")
 ax.set_ylabel(r"$\Delta$ Signal IoU from adding TV")
 ax.set_title("Total variation improves faithfulness across learned gates\n"
-             "(largest gains where the base gate localizes worst; vanishes at the ceiling)")
-ax.legend(fontsize=9, loc="upper right")
+             "(marker size = sparsity level; gains largest where the base gate localizes worst)")
+method_leg = ax.legend(fontsize=9, loc="upper right"); ax.add_artist(method_leg)
+_size_legend(ax, loc="center right")
 fig.tight_layout()
 out = REPO_ROOT / "write_up" / "sim1_modular_tv.png"
 fig.savefig(out, dpi=200, bbox_inches="tight")

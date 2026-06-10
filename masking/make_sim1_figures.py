@@ -17,6 +17,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 import numpy as np
 import pandas as pd
 import torch
@@ -42,6 +43,22 @@ PANEL = ["saliency", "integrated_grad", "grad_cam", "gradient_shap",
 NICE = {"saliency": "Saliency", "integrated_grad": "Integrated Grad", "grad_cam": "Grad-CAM",
         "gradient_shap": "Gradient SHAP", "l0_gate": "L0 gate", "stg_gate": "STG gate",
         "spatial_attn": "Spatial attn", "ours_TV": "TV-Mask"}
+# Four sparsity settings per gate (each gate on its own natural range), encoded by marker size.
+# Table tab:lambda in the paper decodes size -> lambda. L0 and STG share a grid.
+LAM4 = {"ours": [0.02, 0.05, 0.10, 0.30], "l0": [0.25, 0.5, 1.0, 4.0], "stg": [0.25, 0.5, 1.0, 4.0]}
+SIZES = [28, 80, 165, 290]   # 4 increasing marker areas = sparsity level 1..4
+
+
+def _size(method, lam):
+    return SIZES[LAM4[method].index(lam)]
+
+
+def _size_legend(ax, loc="lower right"):
+    handles = [Line2D([0], [0], marker="o", color="0.45", linestyle="", markersize=s ** 0.5) for s in SIZES]
+    leg = ax.legend(handles, ["1 (least sparse)", "2", "3", "4 (most sparse)"],
+                    title="marker size = sparsity level", fontsize=7, title_fontsize=7,
+                    loc=loc, labelspacing=0.9, handletextpad=0.8, borderpad=0.8)
+    return leg
 
 
 def collect_maps(epochs=60, n_attr=100, seed=0):
@@ -156,18 +173,17 @@ def fig_frontier(path):
     styles = {"l0": ("#1b9e77", "o", "L0 gate"), "stg": ("#7570b3", "s", "STG gate"),
               "ours": ("#d95f02", "^", "TV-Mask")}
     for m, (c, mk, lab) in styles.items():
-        g = df[df.method == m].groupby("lam").agg(f1=("f1", "mean"), iou=("iou_true", "mean")).reset_index()
-        g = g.sort_values("lam")
-        ax.plot(g.f1, g.iou, marker=mk, color=c, label=lab, ms=7, lw=1.5)
-        for _, row in g.iterrows():                                   # label the sparsity weight at each point
-            ax.annotate(rf"$\lambda$={row.lam:g}", (row.f1, row.iou), textcoords="offset points",
-                        xytext=(5, 4), fontsize=6.5, color=c)
+        g = df[(df.method == m) & (df.lam.isin(LAM4[m]))].groupby("lam").agg(
+            f1=("f1", "mean"), iou=("iou_true", "mean")).reset_index().sort_values("lam")
+        ax.plot(g.f1, g.iou, color=c, lw=1.2, zorder=1)               # connect the sweep
+        ax.scatter(g.f1, g.iou, s=[_size(m, l) for l in g.lam], color=c, marker=mk,
+                   label=lab, zorder=3, edgecolor="white", linewidth=0.6)
     ax.set_xlabel("Predictive F1 (higher better) →")
     ax.set_ylabel("Signal IoU (higher better) →")
-    ax.set_title("Faithfulness × accuracy frontier\n(each point is one sparsity weight $\\lambda$; "
-                 "larger $\\lambda$ = sparser mask)")
-    ax.legend(fontsize=9, loc="lower left")
-    ax.annotate("TV-Mask reaches\nhigh F1; L0/STG cannot", xy=(0.60, 0.72), xytext=(0.47, 0.55),
+    ax.set_title("Faithfulness × accuracy frontier\n(marker size = sparsity level; larger = sparser)")
+    method_leg = ax.legend(fontsize=9, loc="lower left"); ax.add_artist(method_leg)
+    _size_legend(ax, loc="center left")
+    ax.annotate("TV-Mask reaches\nhigh F1; L0/STG cannot", xy=(0.60, 0.72), xytext=(0.46, 0.55),
                 fontsize=8, arrowprops=dict(arrowstyle="->", color="gray"))
     fig.tight_layout(); fig.savefig(path, dpi=200, bbox_inches="tight"); plt.close(fig)
 
