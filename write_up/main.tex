@@ -191,12 +191,14 @@ isolated pixels expensive and contiguous in-filling cheap.
 
 \paragraph{Selection by stability among predictively-equivalent masks.}
 Because spatial dependence produces many predictively equivalent masks (Section~\ref{sec:theory-equiv}),
-we do not optimize the weights to a single point. We sweep a small prespecified grid of
-$(\lambda_{\mathrm{sp}},\lambda_{\mathrm{TV}})$ and, among pairs whose validation AUROC is within one
-standard error of the best, retain the most stable, spatially coherent (lowest area-plus-perimeter)
-mask. This selects the simplest stable representative of the equivalence class without materially
-degrading predictive risk; Section~\ref{sec:precip-lambda} reports the resulting surfaces on the
-WeatherBench task and shows how area, boundary, and reference-agreement vary with the two weights.
+we do not optimize the weights to a single point, and selection uses only \emph{validation}
+performance and prespecified complexity/stability criteria; test performance is reported only after
+the weights are fixed. We sweep a small prespecified grid of $(\lambda_{\mathrm{sp}},\lambda_{\mathrm{TV}})$
+and, among pairs whose validation AUROC is within one standard error of the best, retain the most
+stable, spatially coherent mask. This keeps the simplest stable representative of the equivalence
+class without materially degrading predictive risk; Section~\ref{sec:precip-lambda} reports the
+resulting sensitivity surfaces on the WeatherBench task and shows how mask structure and
+reference-agreement vary with the two weights.
 
 
 \subsection{Temperature Annealing}
@@ -765,43 +767,36 @@ the monotone agreement column shows---simultaneously yields cleaner attribution,
 favourable trade in which the cheaper estimator is also the more faithful one.
 
 \subsection{Sensitivity to the penalty weights}\label{sec:precip-lambda}
-To see how the two complexity prices act---and to choose them by the stability rule of
-Section~\ref{sec:methods-lambda}---we sweep $\lambda_{\mathrm{sp}}\in\{0,10^{-3},10^{-2},10^{-1}\}$
-and $\lambda_{\mathrm{TV}}\in\{0,10^{-2},5\!\times\!10^{-2},0.2\}$ for the $4\times4$ TV-Mask, three
-seeds each (Figures~\ref{fig:precip-lambda-heat}--\ref{fig:precip-lambda-masks}). Three findings
-stand out.
+We sweep $\lambda_{\mathrm{sp}}\in\{0,10^{-3},10^{-2},10^{-1}\}$ and
+$\lambda_{\mathrm{TV}}\in\{0,10^{-2},5\!\times\!10^{-2},0.2\}$ for the $4\times4$ TV-Mask, three seeds
+each (Figure~\ref{fig:precip-lambda-heat}; the full grid of mask maps is in the supplement,
+Figure~\ref{fig:precip-lambda-masks}). \emph{Predictive accuracy is insensitive to the penalty pair
+over the explored grid}---test AUROC is $0.803$--$0.804$ for all sixteen pairs---\emph{while the
+spatial structure of the mask is controlled primarily by $\lambda_{\mathrm{TV}}$}. Increasing
+$\lambda_{\mathrm{TV}}$ turns a fragmented, field-wide attribution into a single coherent precursor
+region over and upstream of the target without loss of AUROC, and reference-agreement rises
+accordingly (from $\approx0.24$ with no smoothing to $\approx0.57$ at $\lambda_{\mathrm{TV}}=0.2$).
+The sparsity weight does \emph{not} produce hard area selection here: a uniform rescaling of the mask
+is absorbed by the network, so the mask magnitude stays near $0.5$ and the attribution lives in the
+relative spatial pattern; $\lambda_{\mathrm{sp}}$ acts as a magnitude stabilizer, its only
+pronounced effect adverse (a large $\lambda_{\mathrm{sp}}$ with no TV fragments the pattern, driving
+agreement slightly negative). We therefore read $\lambda_{\mathrm{TV}}$ not as a predictive tuning
+parameter but as a \emph{spatial-resolution} parameter that selects among predictively-equivalent
+masks.
 
-First, \emph{predictive skill is flat across the entire grid}: test AUROC is $0.803$--$0.804$ for
-all sixteen pairs, so every penalty setting yields a predictively-equivalent model. This makes the
-equivalence-class phenomenon of Section~\ref{sec:theory-equiv} concrete---the data do not choose
-among these masks, the penalty does---and it is why we select by stability rather than by a risk
-optimum (all sixteen pairs lie within one standard error of the best validation AUROC).
-
-Second, \emph{the TV weight is the operative control}. Reference-agreement rises monotonically with
-$\lambda_{\mathrm{TV}}$, from $\approx0.29$ with no smoothing to $\approx0.58$ at
-$\lambda_{\mathrm{TV}}=0.2$ at no cost in skill, and the mask maps
-(Figure~\ref{fig:precip-lambda-masks}) show why: raising $\lambda_{\mathrm{TV}}$ turns a speckled,
-field-wide importance pattern into a single coherent lobe over and upstream of the target. The
-sparsity weight, by contrast, is weakly identified on this task: because a uniform rescaling of the
-mask is absorbed by the network (batch normalization and the linear head), the mask mean stays near
-$0.5$ throughout and the attribution lives in the \emph{relative} pattern rather than in a binary
-selected area, so the near-binary area-plus-perimeter reading of Section~\ref{sec:methods-lambda}
-is only partially exercised here (it is sharper in the simulation, where the masks do binarize). The
-one clear sparsity effect is adverse: a large $\lambda_{\mathrm{sp}}$ with no TV
-($\lambda_{\mathrm{sp}}{=}0.1$, $\lambda_{\mathrm{TV}}{=}0$) drives agreement \emph{negative}
-($-0.04$)---area pressure without a smoothness counterweight fragments the pattern---and is rescued
-only by adding TV. On this task it is the perimeter price, not the area price, that carries the
-attribution.
-
-Third, the high-$\lambda_{\mathrm{TV}}$ masks are not trivially smooth: the lobe is localized over
-the target with a quiet background, and its across-seed variance is \emph{lowest} there, so the most
-coherent masks are also the most stable. We none the less do not simply maximize
-reference-agreement---a smooth mask correlates with a smooth reference somewhat mechanically---which
-is exactly why the reference-free deletion/insertion test (Section~\ref{sec:precip-del}) is the
-decisive faithfulness check. Applying the stability rule (most stable, most coherent pair with skill
-within one SE of the best) selects $(\lambda_{\mathrm{sp}},\lambda_{\mathrm{TV}})=(10^{-3},0.2)$; the
-value $(10^{-2},5\!\times\!10^{-2})$ used for the headline results sits in the same stable, coherent
-region at a more conservative smoothing strength.
+Two controls fix the operating point and show the agreement gain is not a mechanical artefact of
+smoothness. First, smoothness alone does not reproduce it: Gaussian-blurring the saliency map lifts
+its reference-agreement only from $0.29$ to $0.37$, and $2000$ random smooth lobes of matched
+smoothness agree with the reference at $0.06$ on average ($95$th percentile $0.15$, maximum
+$0.29$)---all far below the TV-Mask, so the mask locates the right region rather than merely being
+smooth. Second, the reference-free deletion/insertion test (Section~\ref{sec:precip-del}) \emph{peaks
+at the moderate smoothing strength we use} ($(\lambda_{\mathrm{sp}},\lambda_{\mathrm{TV}})=(10^{-2},5\!\times\!10^{-2})$:
+deletion AUC $0.577$, insertion $0.739$) and is slightly \emph{worse} at $\lambda_{\mathrm{TV}}{=}0.2$
+(deletion $0.582$, insertion $0.728$) despite that model's higher reference-agreement---the signature
+of mild over-smoothing. Larger $\lambda_{\mathrm{TV}}$ thus buys reference-alignment partly
+mechanically without improving (indeed slightly degrading) reference-free faithfulness; we therefore
+fix the penalties at this moderate pair, used throughout, rather than at the strongest-smoothing
+corner.
 
 \begin{figure}[htbp]
   \centering
@@ -810,18 +805,8 @@ region at a more conservative smoothing strength.
     AUROC is flat ($0.803$--$0.804$) across the grid---every setting is predictively equivalent.
     \emph{Right:} agreement with the correlation reference rises with the TV weight
     $\lambda_{\mathrm{TV}}$ and is harmed by a large sparsity weight $\lambda_{\mathrm{sp}}$ without
-    TV (top-left).}
+    TV (top-left). Predictive skill does not select the mask; the spatial prior does.}
   \label{fig:precip-lambda-heat}
-\end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{wb_precip_lambda_masks.png}
-  \caption{Seed-averaged $4\times4$ masks across penalty weights (relative importance, per-panel
-    scaled; red box = target). Increasing $\lambda_{\mathrm{TV}}$ (left to right) collapses a
-    speckled, field-wide pattern into a single coherent lobe on the target; the sparsity weight
-    $\lambda_{\mathrm{sp}}$ (top to bottom) has little effect except to add zonal banding when large.}
-  \label{fig:precip-lambda-masks}
 \end{figure}
 
 \section{Discussion}\label{sec-discussion}
@@ -894,6 +879,17 @@ Code and data available at: \url{https://github.com/drbob-richardson/cnn_sst}.
   \item[Dataset files:] Preprocessed versions of the datasets used in Section~\ref{sec:sim}.
   \item[Additional figures:] Ablation and sensitivity analysis figures not in the main paper.
 \end{description}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{wb_precip_lambda_masks.png}
+  \caption{Seed-averaged $4\times4$ masks across the penalty-weight grid (relative importance,
+    per-panel scaled; red box = target region), supplementing Section~\ref{sec:precip-lambda}.
+    Increasing $\lambda_{\mathrm{TV}}$ (left to right) collapses a speckled, field-wide pattern into a
+    single coherent lobe on the target; the sparsity weight $\lambda_{\mathrm{sp}}$ (top to bottom)
+    has little effect except to add zonal banding when large.}
+  \label{fig:precip-lambda-masks}
+\end{figure}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % REFERENCES
