@@ -363,11 +363,12 @@ supplement.
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.72\textwidth]{sim1_modular_tv.png}
-  \caption{The total-variation penalty as a modular faithfulness prior. Each point is one
-    sparsity setting of one gate; the vertical axis is the change in signal IoU from adding TV.
-    Every point lies at or above zero (TV never hurts faithfulness), and the three gates ($L_0$,
-    STG, and our Mask) fall on a common curve: the gain is largest where the base gate localizes
-    worst and vanishes once it already saturates the IoU ceiling.}
+  \caption{The total-variation penalty as a modular faithfulness prior. Each point is one gate at
+    one sparsity weight $\lambda$ (labelled; each gate is swept over its own natural range); the
+    vertical axis is the change in signal IoU from adding TV. Every point lies at or above zero
+    (TV never hurts faithfulness), and the three gates ($L_0$, STG, and our Mask) fall on a common
+    curve: the gain is largest where the base gate localizes worst (small $\lambda$, dense mask) and
+    vanishes once it already saturates the IoU ceiling (large $\lambda$).}
   \label{fig:sim-modular}
 \end{figure}
 
@@ -387,9 +388,11 @@ predictive signal and---through the TV prior---keeps the attribution spatially c
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.75\textwidth]{sim1_frontier.png}
-  \caption{Faithfulness--accuracy frontier as the sparsity weight is varied (TV on). Sparsity-only
-    gates occupy the high-IoU, low-F1 region; the TV-Mask occupies the high-F1 region they cannot
-    reach, at strong signal IoU and zero distractor overlap.}
+  \caption{Faithfulness--accuracy frontier as the sparsity weight is varied (TV on). Each point is
+    labelled with its sparsity weight $\lambda$ (larger $\lambda$ = sparser mask), and each gate is
+    swept over its own $\lambda$ range. Sparsity-only gates occupy the high-IoU, low-F1 region; the
+    TV-Mask occupies the high-F1 region they cannot reach, at strong signal IoU and zero distractor
+    overlap.}
   \label{fig:sim-frontier}
 \end{figure}
 

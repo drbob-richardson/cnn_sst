@@ -18,14 +18,17 @@ df = pd.read_csv(REPO_ROOT / "results" / "sim_lambda_sweep.csv")
 
 styles = {"l0": ("#1b9e77", "o", "L0 gate"), "stg": ("#7570b3", "s", "STG gate"),
           "ours": ("#d95f02", "^", "Mask (our sigmoid gate)")}
-fig, ax = plt.subplots(figsize=(6.6, 4.6))
+fig, ax = plt.subplots(figsize=(6.8, 4.8))
 for m, (c, mk, lab) in styles.items():
     base = df[(df.method == m) & (df.tv == 0.0)].groupby("lam")["iou_true"].mean()
     tvon = df[(df.method == m) & (df.tv == 0.05)].groupby("lam")["iou_true"].mean()
     j = base.index.intersection(tvon.index)
     ax.scatter(base[j], (tvon[j] - base[j]), color=c, marker=mk, s=60, label=lab, zorder=3)
+    for lam in j:                                                     # label the sparsity weight at each point
+        ax.annotate(rf"$\lambda$={lam:g}", (base[lam], tvon[lam] - base[lam]),
+                    textcoords="offset points", xytext=(5, 3), fontsize=6.5, color=c)
 ax.axhline(0, color="gray", lw=1, ls=":")
-ax.set_xlabel("Signal IoU without TV (each point = one sparsity setting)")
+ax.set_xlabel(r"Signal IoU of the base gate, no TV (point label = sparsity weight $\lambda$)")
 ax.set_ylabel(r"$\Delta$ Signal IoU from adding TV")
 ax.set_title("Total variation improves faithfulness across learned gates\n"
              "(largest gains where the base gate localizes worst; vanishes at the ceiling)")

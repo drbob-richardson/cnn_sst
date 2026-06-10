@@ -157,13 +157,17 @@ def fig_frontier(path):
               "ours": ("#d95f02", "^", "TV-Mask")}
     for m, (c, mk, lab) in styles.items():
         g = df[df.method == m].groupby("lam").agg(f1=("f1", "mean"), iou=("iou_true", "mean")).reset_index()
-        g = g.sort_values("f1")
+        g = g.sort_values("lam")
         ax.plot(g.f1, g.iou, marker=mk, color=c, label=lab, ms=7, lw=1.5)
+        for _, row in g.iterrows():                                   # label the sparsity weight at each point
+            ax.annotate(rf"$\lambda$={row.lam:g}", (row.f1, row.iou), textcoords="offset points",
+                        xytext=(5, 4), fontsize=6.5, color=c)
     ax.set_xlabel("Predictive F1 (higher better) →")
     ax.set_ylabel("Signal IoU (higher better) →")
-    ax.set_title("Faithfulness × accuracy frontier (sweep over sparsity weight λ)")
+    ax.set_title("Faithfulness × accuracy frontier\n(each point is one sparsity weight $\\lambda$; "
+                 "larger $\\lambda$ = sparser mask)")
     ax.legend(fontsize=9, loc="lower left")
-    ax.annotate("TV-Mask reaches\nhigh F1; L0/STG cannot", xy=(0.60, 0.72), xytext=(0.50, 0.55),
+    ax.annotate("TV-Mask reaches\nhigh F1; L0/STG cannot", xy=(0.60, 0.72), xytext=(0.47, 0.55),
                 fontsize=8, arrowprops=dict(arrowstyle="->", color="gray"))
     fig.tight_layout(); fig.savefig(path, dpi=200, bbox_inches="tight"); plt.close(fig)
 
