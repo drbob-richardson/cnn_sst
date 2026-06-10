@@ -17,7 +17,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 df = pd.read_csv(REPO_ROOT / "results" / "sim_lambda_sweep.csv")
 
 styles = {"l0": ("#1b9e77", "o", "L0 gate"), "stg": ("#7570b3", "s", "STG gate"),
-          "ours": ("#d95f02", "^", "Ours (sigmoid gate)")}
+          "ours": ("#d95f02", "^", "Mask (our sigmoid gate)")}
 fig, ax = plt.subplots(figsize=(6.6, 4.6))
 for m, (c, mk, lab) in styles.items():
     base = df[(df.method == m) & (df.tv == 0.0)].groupby("lam")["iou_true"].mean()

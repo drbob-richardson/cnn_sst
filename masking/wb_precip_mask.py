@@ -95,8 +95,8 @@ def main():
         ax.add_patch(plt.Rectangle((TGT_LON[0], TGT_LAT[0]), TGT_LON[1] - TGT_LON[0], TGT_LAT[1] - TGT_LAT[0],
                                    fill=False, edgecolor="red", lw=1.5))
         ax.set_title(title, fontsize=9); ax.set_xticks([]); ax.set_yticks([])
-    panels = [(refabs, "Correlation ref."), (maps.get("ours_pixel"), "Pixel mask"),
-              (maps.get("ours_2x2"), "2x2 mask"), (maps.get("ours_4x4"), "4x4 mask (TV+tiled)"),
+    panels = [(refabs, "Correlation ref."), (maps.get("ours_pixel"), "TV-Mask (pixel)"),
+              (maps.get("ours_2x2"), "TV-Mask (2x2)"), (maps.get("ours_4x4"), "TV-Mask (4x4)"),
               (maps.get("posthoc_saliency"), "Saliency (best post-hoc)"), (maps.get("posthoc_grad_cam"), "Grad-CAM")]
     fig, axes = plt.subplots(2, 3, figsize=(13, 5))
     for ax, (M, t) in zip(axes.flat, panels):

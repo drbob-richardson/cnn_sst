@@ -1,7 +1,8 @@
 \documentclass[12pt]{article}
 
 % Packages and formatting as in template
-\usepackage{amsmath,amssymb,graphicx,booktabs,array,longtable,calc}
+\usepackage{amsmath,amssymb,amsthm,graphicx,booktabs,array,longtable,calc}
+\newtheorem{proposition}{Proposition}
 \usepackage{natbib}
 \bibliographystyle{agsm}
 \PassOptionsToPackage{hyphens}{url}
@@ -64,7 +65,7 @@
 \begin{abstract}
 Attribution methods are widely used to explain the predictions of convolutional neural networks (CNNs) over spatial fields, but spatial dependence makes attribution ill-posed: when neighbouring inputs are highly correlated, predictive credit can be assigned almost arbitrarily among them, and post-hoc saliency maps become noisy and unstable. We study an in-model alternative in which a learnable input mask is trained jointly with the predictor and regularized by a \emph{structured-sparsity} penalty that combines an $\ell_1/\ell_2$-style sparsity term with a total-variation (TV) term encouraging spatial smoothness---the fused-lasso / Markov-random-field prior familiar from spatial statistics, applied here to a learned attribution map.
 
-On synthetic data with known ground-truth signal and distractor regions, we show that (i) the TV penalty significantly improves the faithfulness of learned attribution and, applied as a modular add-on, improves not only our mask but also stochastic-gate baselines ($L_0$ and STG); and (ii) our TV+sparsity mask occupies a favourable point on the faithfulness--accuracy frontier, delivering faithful attribution without degrading---and slightly improving---predictive performance, whereas sparsity-only gates achieve marginally sharper localization only by collapsing the predictor. We apply the method to precipitation forecasting from atmospheric circulation on the WeatherBench~2 reanalysis. Predicting regional precipitation extremes from the global geopotential field is a genuinely nonlinear task---a convolutional network beats its linear counterpart by a wide margin on the same input---and there the learned mask is not merely faithful but the \emph{most} faithful attribution available: across eight seeds and three metrics it agrees with a lagged-correlation reference significantly better than every learned-gate and post-hoc baseline (paired Wilcoxon $p\le0.02$), at no cost in predictive accuracy, with the coarse tiled mask sharpest of all. We are explicit about limitations, including a failure mode in which sparsity-driven masks are captured by cheap spurious shortcuts, and the requirement that the predictor depend nonlinearly on the masked field for attribution to be identifiable.
+On synthetic data with known ground-truth signal and distractor regions, we show that (i) the TV penalty significantly improves the faithfulness of learned attribution and, applied as a modular add-on, improves not only our mask but also stochastic-gate baselines ($L_0$ and STG); and (ii) the TV-Mask occupies a favourable point on the faithfulness--accuracy frontier, delivering faithful attribution without degrading---and slightly improving---predictive performance, whereas sparsity-only gates achieve marginally sharper localization only by collapsing the predictor. We apply the method to precipitation forecasting from atmospheric circulation on the WeatherBench~2 reanalysis. Predicting regional precipitation extremes from the global geopotential field is a genuinely nonlinear task---a convolutional network beats its linear counterpart by a wide margin on the same input---and there the learned mask is not merely faithful but the \emph{most} faithful attribution available: across eight seeds and three metrics it agrees with a lagged-correlation reference significantly better than every learned-gate and post-hoc baseline (paired Wilcoxon $p\le0.02$), at no cost in predictive accuracy, with the coarse tiled mask sharpest of all. We are explicit about limitations, including a failure mode in which sparsity-driven masks are captured by cheap spurious shortcuts, and the requirement that the predictor depend nonlinearly on the masked field for attribution to be identifiable.
 \end{abstract}
 
 
@@ -85,20 +86,19 @@ Deep learning has become central to spatiotemporal environmental prediction---se
 
 Two broad families of attribution exist. \emph{Post-hoc} methods explain an already-trained network: gradient saliency \citep{Simonyan2014Saliency}, integrated gradients \citep{Sundararajan2017IG}, Grad-CAM \citep{Selvaraju2017GradCAM}, and SHAP \citep{Lundberg2017SHAP} are widely used but can be unstable or manipulable and, being external to the model, need not reflect its internal feature use \citep{Adebayo2018Sanity,Ghorbani2019Fragile}. \emph{In-model} methods instead build attribution into training: gradient-regularized explanations \citep{Ross2017RRR,Ross2018GradReg}, class activation mapping \citep{Zhou2016CAM}, learned attention \citep{Hu2018SENet,Woo2018CBAM}, and---closest to our setting---learnable feature gates that select inputs jointly with the predictor, including $L_0$/hard-concrete gates \citep{Louizos2018L0}, stochastic gates \citep{Yamada2020STG}, and instance-wise selectors \citep{Chen2018L2X,Yoon2019INVASE}. These learned gates penalize \emph{sparsity} but treat input locations as exchangeable, with no notion of spatial structure---precisely what is needed when the inputs form a coherent field.
 
-Our approach is in the in-model family: a learnable input mask, trained jointly with the predictor, that gates the input before prediction. Its distinguishing ingredient is a \emph{total-variation} (TV) penalty on the mask in addition to sparsity, so that the learned attribution is encouraged to be both compact and spatially contiguous. This pairing is exactly the structured-sparsity prior of the fused lasso \citep{Tibshirani2005FusedLasso} and total-variation denoising \citep{ROF1992} from spatial statistics, here imposed on a learned attribution map rather than on regression coefficients. The idea of combining TV with sparse attention has appeared inside per-token attention transforms for image captioning \citep{Martins2020TVMax}, and TV-regularized masks have been optimized \emph{post hoc}, one per image, against a frozen classifier \citep{Fong2017MeaningfulPerturbation,Dabkowski2017RealTime}; our contribution is to bring the smoothness prior to a single, globally-learned, in-model gate, to show on ground-truth data that it measurably improves faithfulness across gating mechanisms, and to apply it to environmental forecasting. We complement prior model-based interpretability such as prototype reasoning \citep{Chen2019ProtoPNet} and concept bottlenecks \citep{Koh2020CBM}.
+Our approach is in the in-model family. We attach to a CNN a \emph{learned input mask}: a real-valued spatial map $m\in[0,1]^{H\times W}$ that multiplicatively gates the input, $x\mapsto x\odot m$, before the input reaches the network, and whose values are learned jointly with the predictor. Its distinguishing ingredient is a \emph{total-variation} (TV) penalty on the mask in addition to sparsity, so that the learned attribution is encouraged to be both compact and spatially contiguous. We use two forms throughout: a sparsity-only mask, which we call simply the \textbf{Mask}, and the sparsity-plus-total-variation mask, the \textbf{TV-Mask}; the latter is the method we advocate, and the contrast between them isolates the effect of the smoothness prior.
 
+A single mechanism thus plays two roles at once, which is the conceptual heart of the method. Viewed as \emph{regularization}, the multiplicative gate is a structured, learned relative of dropout and spatial occlusion: rather than zeroing inputs at random, it learns \emph{which} locations to attenuate and is encouraged, through the TV prior, to do so in spatially coherent blocks. Viewed as \emph{attribution}, the very same learned gate values are the importance map---the magnitude of $m_k$ states how much the trained model relies on location $k$---so the explanation is produced \emph{by} training rather than reconstructed after it. Pairing the two means the regularizer and the explanation are the same object: the prior that makes the mask a good regularizer (sparse, smooth, region-shaped) is exactly the prior that makes it a faithful spatial attribution. This pairing of sparsity and total variation is the structured-sparsity prior of the fused lasso \citep{Tibshirani2005FusedLasso} and total-variation denoising \citep{ROF1992} from spatial statistics, here imposed on a learned attribution map rather than on regression coefficients. The idea of combining TV with sparse attention has appeared inside per-token attention transforms for image captioning \citep{Martins2020TVMax}, and TV-regularized masks have been optimized \emph{post hoc}, one per image, against a frozen classifier \citep{Fong2017MeaningfulPerturbation,Dabkowski2017RealTime}; our contribution is to bring the smoothness prior to a single, globally-learned, in-model gate, to give it a theoretical justification (Section~\ref{sec:theory}), to show on ground-truth data that it measurably improves faithfulness across gating mechanisms, and to apply it to environmental forecasting. We complement prior model-based interpretability such as prototype reasoning \citep{Chen2019ProtoPNet} and concept bottlenecks \citep{Koh2020CBM}.
 
-Dropout, a widely used regularization technique in deep learning, operates by randomly masking neural units during training to prevent overfitting \citep{Hinton2012Dropout,Srivastava2014Dropout}. In CNNs, variants such as spatial dropout \citep{Tompson2015SpatialDropout,Wu2015DropoutCNN}, Cutout \citep{DeVries2017Cutout}, and random erasing \citep{Zhong2020RandomErasing} have been proposed to mask contiguous spatial regions and encourage robustness to occlusion.
+The regularization side of the mask connects it to a long line of input-masking methods. Dropout randomly masks units during training to prevent overfitting \citep{Hinton2012Dropout,Srivastava2014Dropout}, and its spatial CNN variants---spatial dropout \citep{Tompson2015SpatialDropout,Wu2015DropoutCNN}, Cutout \citep{DeVries2017Cutout}, and random erasing \citep{Zhong2020RandomErasing}---mask contiguous regions to encourage robustness to occlusion. Beyond random masking, partial convolution \citep{Liu2018PartialConv} and gated convolution \citep{Yu2019GatedConv} handle genuinely missing data or selectively attend to informative locations, and gated mechanisms recur in generative audio and language models \citep{Oord2016WaveNet,Dauphin2017GLU} and in environmental prediction \citep{Zhang2024GatedRain}; layer masking \citep{Balasubramanian2023LayerMasking} applies learned masks at intermediate layers to limit the distribution shift masked inputs induce. Our mask differs from all of these in two ways: the masking pattern is \emph{learned and fixed} rather than random, and it is \emph{spatially regularized} so that its pattern is interpretable as attribution rather than serving robustness alone.
 
-Beyond random masking, partial convolution \citep{Liu2018PartialConv} and gated convolution \citep{Yu2019GatedConv} offer mechanisms for handling genuinely missing data or selectively attending to informative spatial locations. Gated mechanisms have also been used extensively in generative audio and language models \citep{Oord2016WaveNet,Dauphin2017GLU}, and more recently in environmental prediction tasks \citep{Zhang2024GatedRain}. Layer masking, proposed by \cite{Balasubramanian2023LayerMasking}, applies learned binary masks at intermediate layers to prevent distribution shifts caused by masked inputs. These methods collectively offer models structured decision processes and increased resilience to random noise. 
+\subsection{Finding important inputs, and the risk of assuming linearity}
 
-\subsection{Nonlinear Spatiotemporal Modeling in Environmental Science}
+Identifying which inputs a model relies on has a different standard answer in each modeling tradition. In linear and generalized-linear models the regression coefficients \emph{are} the importance scores, and sparse or structured penalties---the lasso, the fused lasso, and their spatial relatives \citep{Tibshirani1996Lasso,Tibshirani2005FusedLasso}---select a small, often spatially coherent, set of active inputs. Gaussian-process models read importance from estimated length-scales (automatic relevance determination), and tree ensembles from split-based or permutation importance. What unites the statistical members of this list is that they locate important inputs \emph{under an assumed functional form}, most often a linear one.
 
-Traditional statistical models for environmental forecasting often rely on linear or quasi-linear dynamics, such as autoregressive models, Gaussian processes, and reduced-rank approximations \citep{banerjee2003hierarchical, cressie2015statistics}. However, nonlinearity has long been acknowledged as essential for capturing the dynamics of environmental systems \citep{wikle2010general}. Early work from the statistics community, including quadratic and bilinear extensions of state-space models, provided important foundations for nonlinear spatiotemporal modeling \citep{wikle2001spatiotemporal}.  These models predate the deep learning surge and remain central to understanding the dynamics of geophysical systems.
+This is convenient but can be actively misleading when the underlying process is nonlinear. As we show in Section~\ref{sec:theory}, the importance a linear model assigns to individual inputs is not even identifiable once the inputs are gated and mutually correlated---credit can be moved between an input and its coefficient without changing any prediction---so a linear ``important region'' may be an artifact of the estimator rather than a property of the process. A nonlinear predictor is required for the question to have a data-driven answer, and our application is chosen accordingly: regional precipitation extremes are nonlinearly related to the large-scale circulation (a CNN beats its linear counterpart by a wide margin on the same field, Section~\ref{sec:precip}), so attributing the forecast demands both a nonlinear model and an attribution method built for it.
 
-More recent statistical approaches, such as \cite{zammit2020deep} and \cite{wikle2023statistical}, integrate deep neural networks with hierarchical Bayesian frameworks to capture complex nonlinearities while preserving uncertainty quantification.
-
-On the deep learning front, CNNs and ConvLSTMs \citep{Shi2015ConvLSTM} have been used to forecast meteorological and oceanographic variables, while benchmarks such as WeatherBench \citep{Rasp2020WeatherBench} have catalyzed comparative research in data-driven weather prediction. Subsequent models such as Pangu-Weather \citep{Bi2023PanguWeather} and FourCastNet \citep{Pathak2022FourCastNet} demonstrate that purely data-driven models can approach and even surpass numerical weather prediction (NWP) models at shorter lead times. These methods are increasingly being compared or combined with statistical spatiotemporal approaches, such as those proposed by \cite{zammit2020deep}, to evaluate tradeoffs between interpretability, uncertainty quantification, and predictive power.
+Nonlinearity has long been recognized as essential for spatiotemporal environmental processes \citep{wikle2010general}, from early quadratic and bilinear state-space extensions \citep{wikle2001spatiotemporal} and classical hierarchical models \citep{banerjee2003hierarchical,cressie2015statistics} to modern hybrids that embed neural networks in hierarchical Bayesian frameworks \citep{zammit2020deep,wikle2023statistical}, and to the data-driven weather models---CNNs and ConvLSTMs \citep{Shi2015ConvLSTM}, and large-scale systems benchmarked on WeatherBench \citep{Rasp2020WeatherBench,Bi2023PanguWeather,Pathak2022FourCastNet}---whose skill now rivals numerical weather prediction at short lead times. These models capture the nonlinearity; what they typically lack, and what we add, is a principled account of \emph{where} on the field that skill is drawn from.
 
 
 \section{Methods}\label{sec:methods}
@@ -188,6 +188,75 @@ This tiling strategy dramatically reduces the number of learned mask parametersâ
 Despite the increased training cost, our approach remains far more efficient than perturbation-based attribution techniques such as SHAP or occlusion, which require repeated forward passes for each input. Once trained, both the per-pixel and tiled mask variants incur negligible overhead at inference time, producing predictions and saliency maps in a single forward pass.
 
 
+\section{Identifiability and the Structured-Sparsity Prior}\label{sec:theory}
+
+The learned mask is meant to answer ``which input locations does the predictor use?'' For that
+question to have a data-driven answer, two conditions must hold: the predictor must depend on the
+input \emph{nonlinearly}, and the penalty on the mask must encode the spatial structure of the
+signal. We make both precise; together they justify the two design choices of the method---a
+nonlinear backbone and a total-variation prior---and the deliberate choice of a nonlinear
+application.
+
+\subsection{A linear predictor makes the mask unidentifiable}
+Write the input as a vector $x\in\mathbb R^{d}$ ($d=HW$), the mask as $m\in[0,1]^{d}$, and the
+masked input as $x\odot m$. Suppose the predictor is generalized-linear with link $h$:
+$\hat y = h\!\big(w^\top (x\odot m)+b\big)$. Then
+\[
+w^\top (x\odot m) \;=\; \sum_{k=1}^{d} w_k m_k\, x_k \;=\; \sum_{k=1}^{d} \beta_k\, x_k,
+\qquad \beta_k := w_k m_k,
+\]
+so the prediction---and hence the data-fit (likelihood) term of the loss---depends on $(w,m)$
+\emph{only} through the products $\beta_k=w_k m_k$.
+
+\begin{proposition}[Non-identifiability under linearity]\label{prop:lin}
+Let $m\in(0,1]^{d}$ and let $m'\in(0,1]^{d}$ be any other mask. Setting $w'_k = w_k m_k/m'_k$
+gives $w'^\top(x\odot m') = w^\top(x\odot m)$ for every $x$. The parameterizations $(w,m)$ and
+$(w',m')$ are therefore observationally indistinguishable: they produce identical predictions, and
+identical likelihood, on every input.
+\end{proposition}
+
+\noindent The data thus constrain $m$ only through the products $w_k m_k$; the mask returned by
+training is fixed \emph{entirely by the penalty}, not by the predictive structure. Whatever
+``important region'' a sparsity or TV penalty yields on a linear model is an artifact of the
+regularizer. This is the precise sense in which localizing a linear model's reliance on individual
+correlated inputs is ill-posed---the credit $w_k m_k$ can be reassigned between the weight and the
+mask at will---and a concrete warning against reading ``important inputs'' off a linear or
+linearized model when the process is nonlinear.
+
+\subsection{Nonlinearity restores identifiability}
+The absorption $w'_k=w_k m_k/m'_k$ in Proposition~\ref{prop:lin} relies on the predictor being
+linear in $x\odot m$, so that a rescaling of the input along coordinate $k$ can be undone by the
+corresponding weight. For a nonlinear predictor $f$ this cancellation is unavailable:
+$f(x\odot m)$ cannot in general be rewritten as $f(x\odot m')$ by adjusting downstream parameters,
+because the intervening nonlinearities do not commute with coordinatewise rescaling. The likelihood
+term then genuinely depends on $m$ beyond the products $w_k m_k$, and the mask becomes informed by
+the data---masking a location the model truly uses degrades the fit, while masking an irrelevant or
+redundant one does not. A nonlinear predictor is therefore a prerequisite for the mask to carry
+attributional content, which is why our application deliberately targets precipitation extremes, a
+regime we verify is nonlinearly predictable (Table~\ref{tab:precip-pred}), rather than a near-linear
+target on which the mask would be arbitrary.
+
+\subsection{Total variation as a structured-sparsity prior}
+Nonlinearity makes the mask identifiable in principle, but spatial dependence leaves it weakly
+determined in practice: when neighbouring inputs are highly correlated, many masks fit almost
+equally well and the penalty must select among them. The penalty in \eqref{eq:loss1} is, up to an
+additive constant, the negative log-density of a prior
+\[
+p(m)\;\propto\;\exp\!\Big(-\lambda_{\mathrm{sp}}\textstyle\sum_k |m_k|^\gamma
+\;-\;\lambda_{\mathrm{TV}}\sum_{(i,j)\in\mathcal N}|m_i-m_j|^\gamma\Big),
+\]
+so the trained mask is a maximum-a-posteriori estimate under a prior that is simultaneously
+sparsity-inducing (few active locations) and Markov-random-field smooth (active locations form
+contiguous regions). For $\gamma=1$ this is exactly the fused-lasso / total-variation prior
+\citep{Tibshirani2005FusedLasso,ROF1992}. Its relevance to spatial attribution is that the signal
+in a geophysical field is itself spatially contiguous: predictive information arrives in coherent
+regions, not isolated pixels. When the true support is a union of contiguous regions, the fused
+lasso recovers it more stably, and from fewer effective samples, than a sparsity penalty alone,
+which fragments the region and is sensitive to collinearity \citep{Rinaldo2009Fused,Tibshirani2005FusedLasso}.
+The TV term encodes precisely the prior belief that the answer to ``where does the model look?''
+should be a region. Section~\ref{sec:sim} shows on known ground truth that this prior measurably
+improves faithfulness, and Section~\ref{sec:precip} that it does so on reanalysis data.
+
 \section{Simulation Study: Faithful Attribution under Known Ground Truth}\label{sec:sim}
 
 Because faithfulness cannot be measured directly on real data, we evaluate it on synthetic
@@ -217,38 +286,40 @@ gradients \citep{Sundararajan2017IG}, Grad-CAM \citep{Selvaraju2017GradCAM}, and
 SHAP \citep{Lundberg2017SHAP}, all via Captum \citep{Kokhlikyan2020Captum}. \emph{Learned
 in-model gates} are trained jointly with the predictor: an $L_0$ hard-concrete gate
 \citep{Louizos2018L0}, a stochastic gate (STG) \citep{Yamada2020STG}, and a CBAM-style spatial
-attention gate \citep{Woo2018CBAM}. \emph{Our mask} is the temperature-annealed sigmoid gate of
-Section~\ref{sec:methods} with sparsity and TV penalties, reported both with and without the TV
-term (the within-method ablation). All results are averaged over 15 random seeds; comparisons use
-the paired Wilcoxon signed-rank test.
+attention gate \citep{Woo2018CBAM}. Our \emph{learned input mask} is the temperature-annealed sigmoid gate of
+Section~\ref{sec:methods}; we report it without the TV term (the \textbf{Mask}) and with it (the
+\textbf{TV-Mask})---the within-method ablation that isolates the smoothness prior. All results are
+averaged over 15 random seeds; comparisons use the paired Wilcoxon signed-rank test.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.95\textwidth]{sim1_attributions.png}
-  \caption{Attribution maps from each method on a representative test image. Signal regions are
-    outlined in green, distractors in red dashed. Post-hoc gradient maps are diffuse and leak onto
-    the distractors; the learned gates concentrate on the signal, and our TV mask produces a
-    compact, contiguous attribution over the true regions.}
-  \label{fig:sim-attrib}
+  \includegraphics[width=0.6\textwidth]{sim1_tv_sidebyside.png}
+  \caption{Effect of the total-variation prior on each in-model gate. Each row is one gate; the left
+    column is the importance map learned with the sparsity penalty alone, the right column with the
+    total-variation prior added (maps averaged over seeds; signal regions outlined in white,
+    distractors red dashed). Without TV the attributions are speckled and leak onto the background;
+    the TV prior fills each gate's map into the contiguous true regions while continuing to suppress
+    the distractors.}
+  \label{fig:sim-tv}
 \end{figure}
 
 \subsection{Total variation improves faithfulness}
 Table~\ref{tab:sim} and Figure~\ref{fig:sim-bar} report faithfulness and predictive performance.
-Removing the TV term from our mask reduces signal IoU from $0.747$ to $0.453$ (paired Wilcoxon
-$p=10^{-4}$): without spatial coupling the mask selects a sparse, incomplete subset of the signal,
-whereas the TV term fills in the contiguous predictive region. Every learned gate suppresses the
-distractors strongly (IoU $\le 0.01$), while post-hoc gradient maps leak substantially onto them
-(IoU $0.15$--$0.22$).
+Removing the TV term (the Mask) reduces signal IoU from $0.747$ for the TV-Mask to $0.453$ (paired
+Wilcoxon $p=10^{-4}$): without spatial coupling the mask selects a sparse, incomplete subset of the
+signal, whereas the TV term fills in the contiguous predictive region (Figure~\ref{fig:sim-tv}).
+Every learned gate suppresses the distractors strongly (IoU $\le 0.01$), while post-hoc gradient
+maps leak substantially onto them (IoU $0.15$--$0.22$).
 
 \begin{table}[htbp]
 \centering
 \caption{Attribution faithfulness and predictive performance on the structured-signal simulation
   (mean over 15 seeds). Signal IoU: higher is better; distractor IoU: lower is better. The last
-  column is the paired Wilcoxon $p$-value for signal IoU against Ours (TV).}
+  column is the paired Wilcoxon $p$-value for signal IoU against the TV-Mask.}
 \label{tab:sim}
 \begin{tabular}{lccccc}
 \toprule
-\textbf{Method} & \textbf{Signal IoU} & \textbf{Distr.\ IoU} & \textbf{Acc} & \textbf{F1} & \textbf{$p$ vs ours} \\
+\textbf{Method} & \textbf{Signal IoU} & \textbf{Distr.\ IoU} & \textbf{Acc} & \textbf{F1} & \textbf{$p$ vs TV-Mask} \\
 \midrule
 Saliency             & 0.454 & 0.215 & 0.673 & 0.539 & $10^{-4}$ \\
 Integrated gradients & 0.786 & 0.146 & 0.673 & 0.539 & 0.17 \\
@@ -257,8 +328,8 @@ Gradient SHAP        & 0.785 & 0.146 & 0.673 & 0.539 & 0.14 \\
 $L_0$ gate           & 0.836 & 0.002 & 0.626 & 0.419 & 0.002 \\
 STG gate             & 0.840 & 0.003 & 0.579 & 0.276 & 0.002 \\
 Spatial attention    & 0.610 & 0.199 & 0.675 & 0.547 & 0.003 \\
-Ours (no TV)         & 0.453 & 0.000 & 0.723 & 0.631 & $10^{-4}$ \\
-\textbf{Ours (TV)}   & 0.747 & 0.000 & 0.716 & 0.620 & --- \\
+Mask (sparsity only) & 0.453 & 0.000 & 0.723 & 0.631 & $10^{-4}$ \\
+\textbf{TV-Mask}     & 0.747 & 0.000 & 0.716 & 0.620 & --- \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -267,15 +338,17 @@ Ours (no TV)         & 0.453 & 0.000 & 0.723 & 0.631 & $10^{-4}$ \\
   \centering
   \includegraphics[width=0.85\textwidth]{sim1_faithfulness.png}
   \caption{Signal- and distractor-region IoU per method (mean $\pm$ SD over 15 seeds). Learned
-    gates suppress distractors; the TV term lifts our mask's signal overlap without inflating
-    distractor overlap.}
+    gates suppress distractors; the TV term lifts the mask's signal overlap (Mask $\to$ TV-Mask)
+    without inflating distractor overlap.}
   \label{fig:sim-bar}
 \end{figure}
 
 \subsection{The smoothness prior transfers across gates}
 Because total variation regularizes any differentiable spatial map, it can be added to other
-in-model gates as a modular term. We swept the sparsity weight for the $L_0$, STG, and our own
-gate, each with TV off and on, and measured the change in signal IoU
+in-model gates as a modular term. We swept the \emph{sparsity weight}---the coefficient
+$\lambda_{\mathrm{sp}}$ on the sparsity penalty in \eqref{eq:loss1} (for $L_0$/STG, the weight on
+their gate-sparsity term), with larger values forcing fewer active locations---for the $L_0$, STG,
+and our own gate, each with TV off and on, and measured the change in signal IoU
 (Figure~\ref{fig:sim-modular}). Adding TV significantly improves the $L_0$ and STG gates, provided
 they are not already saturated: at moderate sparsity the gain in signal IoU is $+0.07$ for $L_0$
 (paired Wilcoxon $p=0.012$) and $+0.13$ for STG ($p=0.008$); at very high sparsity both gates
@@ -293,8 +366,8 @@ supplement.
   \caption{The total-variation penalty as a modular faithfulness prior. Each point is one
     sparsity setting of one gate; the vertical axis is the change in signal IoU from adding TV.
     Every point lies at or above zero (TV never hurts faithfulness), and the three gates ($L_0$,
-    STG, and ours) fall on a common curve: the gain is largest where the base gate localizes worst
-    and vanishes once it already saturates the IoU ceiling.}
+    STG, and our Mask) fall on a common curve: the gain is largest where the base gate localizes
+    worst and vanishes once it already saturates the IoU ceiling.}
   \label{fig:sim-modular}
 \end{figure}
 
@@ -303,7 +376,7 @@ Sweeping the sparsity weight also traces out a frontier between localization and
 (Figure~\ref{fig:sim-frontier}). The sparsity-only gates ($L_0$, STG) reach the highest signal
 IoU ($\approx 0.84$), but only at low predictive performance: their best attainable F1 is
 $\approx 0.46$--$0.48$, at or below the ungated baseline, because hard sparsification discards
-information the predictor needs. Our TV+sparsity mask instead reaches F1 $\approx 0.63$---
+information the predictor needs. The TV-Mask instead reaches F1 $\approx 0.63$---
 significantly higher than either gate (paired Wilcoxon $p=0.002$) and above the ungated
 baseline---while still attaining signal IoU up to $0.80$ (a small but significant deficit of
 $0.045$ relative to the sparsity-only ceiling, $p=0.043$). For an attribution mechanism this is
@@ -315,7 +388,7 @@ predictive signal and---through the TV prior---keeps the attribution spatially c
   \centering
   \includegraphics[width=0.75\textwidth]{sim1_frontier.png}
   \caption{Faithfulness--accuracy frontier as the sparsity weight is varied (TV on). Sparsity-only
-    gates occupy the high-IoU, low-F1 region; our TV mask occupies the high-F1 region they cannot
+    gates occupy the high-IoU, low-F1 region; the TV-Mask occupies the high-F1 region they cannot
     reach, at strong signal IoU and zero distractor overlap.}
   \label{fig:sim-frontier}
 \end{figure}
@@ -387,27 +460,42 @@ circulation--precipitation relationship}, not as a new operational nowcaster.
 \end{table}
 
 \subsection{A statistical reference for attribution}\label{sec:precip-ref}
-As in any real application there is no ground-truth attribution, so we again validate by
+As in any real application there is no ground-truth attribution, so we validate by
 \emph{convergent validity} against a principled statistical reference: the per-cell correlation,
 computed on the training block, between the Z500 anomaly at each grid cell and the future
 (continuous) regional precipitation. The magnitude of this map (Figure~\ref{fig:precip-maps},
-top-left) shows a coherent lobe over and immediately upstream of the target region---the
-circulation signature that precedes regional rainfall---against a quiet background. A faithful
+top-left) shows a coherent lobe over and immediately upstream of the target region against a quiet
+background.
+
+Two caveats attach to this reference. First, correlation measures only \emph{linear} co-variation,
+so it is a \emph{conservative} reference: it can miss the nonlinear dependencies the CNN is built to
+exploit, and agreement with it therefore understates---rather than inflates---a nonlinear method's
+true faithfulness. We nonetheless prefer it to a multivariate linear fit, whose coefficients are
+destabilized by the strong collinearity of neighbouring cells (Section~\ref{sec:theory}). Second,
+and reassuringly, the region it identifies is not arbitrary: mid-tropospheric height anomalies over
+the North Pacific are the action centres of the Pacific--North American teleconnection pattern
+\citep{WallaceGutzler1981PNA}, which is significantly associated with western North American
+precipitation \citep{LeathersYarnalPalecki1991PNA}, and the same large-scale flow steers the
+landfalling atmospheric rivers that deliver much of the region's precipitation and its largest
+floods \citep{ZhuNewell1998AtmosphericRivers,RalphNeimanWick2004CALJET,RalphEtal2006RussianRiver,DettingerEtal2011ARWaterResources}.
+The reference therefore coincides with an independently established precursor region, which
+strengthens its use as the ``important region'' in the overlap (IoU) comparison: a method scores
+well only by recovering circulation features already known to drive the target. A faithful
 attribution should concentrate there.
 
 \subsection{The learned mask is the most faithful attribution}
-We train the ungated baseline, our pixel / $2\times2$ / $4\times4$ masks, and the $L_0$,
-stochastic-gate (STG), and spatial-attention baselines, and compute the four post-hoc attributions
-(saliency, integrated gradients, gradient SHAP, Grad-CAM) on each seed's ungated model. Each
-importance map is scored against the correlation reference by three metrics---Pearson agreement,
-Spearman rank correlation, and the intersection-over-union of the top-10\% most important
-cells---averaged over eight seeds, with a paired Wilcoxon signed-rank test of our $4\times4$ mask
+We train the ungated baseline, the TV-Mask at pixel / $2\times2$ / $4\times4$ resolution, and the
+$L_0$, stochastic-gate (STG), and spatial-attention baselines, and compute the four post-hoc
+attributions (saliency, integrated gradients, gradient SHAP, Grad-CAM) on each seed's ungated model.
+Each importance map is scored against the correlation reference by three metrics---Pearson
+agreement, Spearman rank correlation, and the intersection-over-union of the top-10\% most important
+cells---averaged over eight seeds, with a paired Wilcoxon signed-rank test of the $4\times4$ TV-Mask
 against every other method (Table~\ref{tab:precip}).
 
 Three findings stand out. First, \emph{gating costs nothing}: every model, gated or not, attains
 test AUROC $0.79$--$0.80$, so as in the simulations the mask buys interpretability for free.
-Second, \emph{our mask is the single most faithful attribution available}---the $4\times4$ tiled
-mask attains the best Pearson, Spearman, and top-cell IoU of any method, significantly exceeding
+Second, \emph{the TV-Mask is the single most faithful attribution available}---at $4\times4$ tiling
+it attains the best Pearson, Spearman, and top-cell IoU of any method, significantly exceeding
 every learned-gate and post-hoc baseline (paired Wilcoxon $p=0.008$ against all, the floor
 attainable at eight seeds, and $p=0.016$ against the strongest competitor, plain saliency). Third,
 the tiling knob behaves exactly as the structured-sparsity thesis predicts: agreement rises
@@ -419,8 +507,8 @@ on reanalysis data.
 The post-hoc gradient methods fare poorly here in a telling way: integrated gradients, gradient
 SHAP, and Grad-CAM have \emph{negative} rank correlation with the reference ($-0.31$ to $-0.39$),
 i.e.\ on this nonlinear, spatially-dependent field they systematically \emph{anti-rank} the cells
-the statistics identify as important. Figure~\ref{fig:precip-maps} makes the contrast visible: our
-$4\times4$ mask is a compact block sitting on the reference lobe, whereas Grad-CAM smears into
+the statistics identify as important. Figure~\ref{fig:precip-maps} makes the contrast visible: the
+$4\times4$ TV-Mask is a compact block sitting on the reference lobe, whereas Grad-CAM smears into
 spurious zonal bands and the per-pixel methods are dominated by noise.
 
 \begin{table}[htbp]
@@ -429,20 +517,20 @@ spurious zonal bands and the per-pixel methods are dominated by noise.
   seeds), scored against the lagged-correlation reference by Pearson agreement, Spearman rank
   correlation, and top-10\% IoU; AUROC is the predictor's test skill (``---'' for post-hoc methods,
   which share the ungated model). The last column is the paired Wilcoxon $p$-value for Pearson
-  agreement against our $4\times4$ mask. Our tiled mask is the most faithful on all three metrics,
+  agreement against the $4\times4$ TV-Mask. The TV-Mask is the most faithful on all three metrics,
   significantly beating every baseline, at no accuracy cost.}
 \label{tab:precip}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccc}
 \toprule
-\textbf{Method} & \textbf{Pearson} & \textbf{Spearman} & \textbf{IoU@10\%} & \textbf{AUROC} & \textbf{$p$ vs 4$\times$4} \\
+\textbf{Method} & \textbf{Pearson} & \textbf{Spearman} & \textbf{IoU@10\%} & \textbf{AUROC} & \textbf{$p$ vs TV-Mask} \\
 \midrule
-\textbf{Ours 4$\times$4} & $\mathbf{0.404\pm0.057}$ & $\mathbf{0.277\pm0.038}$ & $\mathbf{0.268\pm0.050}$ & $0.799\pm0.007$ & --- \\
+\textbf{TV-Mask 4$\times$4} & $\mathbf{0.404\pm0.057}$ & $\mathbf{0.277\pm0.038}$ & $\mathbf{0.268\pm0.050}$ & $0.799\pm0.007$ & --- \\
 Saliency (post-hoc)      & $0.266\pm0.060$ & $0.144\pm0.103$ & $0.193\pm0.025$ & --- & 0.016 \\
-Ours 2$\times$2          & $0.241\pm0.039$ & $0.179\pm0.045$ & $0.141\pm0.033$ & $0.798\pm0.010$ & 0.008 \\
+TV-Mask 2$\times$2       & $0.241\pm0.039$ & $0.179\pm0.045$ & $0.141\pm0.033$ & $0.798\pm0.010$ & 0.008 \\
 STG gate                 & $0.190\pm0.034$ & $0.062\pm0.020$ & $0.142\pm0.018$ & $0.797\pm0.008$ & 0.008 \\
 $L_0$ gate               & $0.174\pm0.032$ & $0.040\pm0.022$ & $0.135\pm0.011$ & $0.790\pm0.010$ & 0.008 \\
-Ours pixel               & $0.153\pm0.038$ & $0.087\pm0.020$ & $0.102\pm0.013$ & $0.803\pm0.005$ & 0.008 \\
+TV-Mask pixel            & $0.153\pm0.038$ & $0.087\pm0.020$ & $0.102\pm0.013$ & $0.803\pm0.005$ & 0.008 \\
 Integrated gradients     & $-0.033\pm0.024$ & $-0.311\pm0.011$ & $0.119\pm0.015$ & --- & 0.008 \\
 Gradient SHAP            & $-0.035\pm0.023$ & $-0.311\pm0.011$ & $0.120\pm0.016$ & --- & 0.008 \\
 Spatial attention        & $-0.086\pm0.105$ & $-0.073\pm0.102$ & $0.029\pm0.025$ & $0.785\pm0.009$ & 0.008 \\
@@ -456,7 +544,7 @@ Grad-CAM                 & $-0.219\pm0.019$ & $-0.385\pm0.023$ & $0.023\pm0.023$
   \centering
   \includegraphics[width=\textwidth]{wb_precip_mask_maps.png}
   \caption{Attribution maps on the WeatherBench precipitation task (red box: target region). The
-    correlation reference (top-left) marks a lobe over and upstream of the target. Our masks lock
+    correlation reference (top-left) marks a lobe over and upstream of the target. The TV-Mask locks
     onto it---sharpening from the noisy pixel mask through $2\times2$ to the clean $4\times4$
     block---while the best post-hoc method (saliency) is diffuse and Grad-CAM collapses into
     spurious zonal bands.}
@@ -474,7 +562,7 @@ simulation shows that a total-variation smoothness prior \emph{measurably and si
 improves the faithfulness} of learned in-model attribution, and does so not only for our sigmoid
 mask but, applied as a modular term, for $L_0$ and stochastic-gate baselines as well---total
 variation behaves as a general-purpose structured-sparsity prior for spatial attribution. Second,
-among learned gates our TV+sparsity mask occupies a favourable point on the
+among learned gates the TV-Mask occupies a favourable point on the
 faithfulness--accuracy frontier: it delivers faithful, spatially coherent attribution while
 preserving (indeed slightly improving) predictive performance, whereas sparsity-only gates buy
 sharper localization only by degrading the predictor they are meant to explain.

@@ -41,7 +41,7 @@ PANEL = ["saliency", "integrated_grad", "grad_cam", "gradient_shap",
          "l0_gate", "stg_gate", "spatial_attn", "ours_TV"]
 NICE = {"saliency": "Saliency", "integrated_grad": "Integrated Grad", "grad_cam": "Grad-CAM",
         "gradient_shap": "Gradient SHAP", "l0_gate": "L0 gate", "stg_gate": "STG gate",
-        "spatial_attn": "Spatial attn", "ours_TV": "Ours (TV mask)"}
+        "spatial_attn": "Spatial attn", "ours_TV": "TV-Mask"}
 
 
 def collect_maps(epochs=60, n_attr=100, seed=0):
@@ -91,6 +91,48 @@ def fig_panel(maps, path):
     fig.tight_layout(rect=[0, 0, 1, 0.96]); fig.savefig(path, dpi=200, bbox_inches="tight"); plt.close(fig)
 
 
+def collect_tv_pairs(epochs=60, seeds=6):
+    """For each in-model gate, average the learned importance map over seeds, WITHOUT and WITH TV.
+    Returns {gate: {'noTV': (H,W), 'TV': (H,W)}}. Used for the side-by-side ablation figure."""
+    acc = {g: {"noTV": [], "TV": []} for g in ("ours", "l0", "stg")}
+    for seed in range(seeds):
+        np.random.seed(seed); torch.manual_seed(seed)
+        X = simulate_spatial_input(N, H, W, signal_regions)
+        y, _ = generate_labels(X, region_A, region_B)
+        ds = TensorDataset(torch.tensor(X), torch.tensor(y))
+        tr, _ = random_split(ds, [int(0.8 * N), N - int(0.8 * N)])
+        tr_loader = DataLoader(tr, batch_size=64, shuffle=True)
+        for tag, tv in [("noTV", 0.0), ("TV", 5e-2)]:
+            g = PixelMaskGate(H, W).to(DEVICE)
+            train_ours(SmallCNN(g).to(DEVICE), g, tr_loader, epochs, lambda_tv=tv)
+            acc["ours"][tag].append(torch.sigmoid(g.z_main / g.tau).detach().view(H, W).cpu().numpy())
+            for name, ctor in [("l0", lambda: L0Gate(H, W)), ("stg", lambda: STGGate(H, W))]:
+                gate = ctor().to(DEVICE)
+                train_gated(SmallCNN(gate).to(DEVICE), tr_loader, epochs, gate, 1.0, tv_lambda=tv)
+                acc[name][tag].append(gate.importance_map(None))
+    return {g: {t: np.mean(v, 0) for t, v in d.items()} for g, d in acc.items()}
+
+
+def fig_tv_sidebyside(pairs, path):
+    rows = [("ours", "Learned input mask"), ("l0", "L0 gate"), ("stg", "STG gate")]
+    fig, axes = plt.subplots(len(rows), 2, figsize=(6.4, 7.6))
+    for r, (key, label) in enumerate(rows):
+        for c, tag in enumerate(("noTV", "TV")):
+            ax = axes[r, c]; a = pairs[key][tag]
+            a = (a - a.min()) / (a.max() - a.min() + 1e-8)
+            ax.imshow(a, cmap="viridis", aspect="auto")
+            ax.contour(SIGNAL, [0.5], colors="white", linewidths=1.3)
+            ax.contour(DISTRACT, [0.5], colors="red", linewidths=1.3, linestyles="--")
+            ax.set_xticks([]); ax.set_yticks([])
+            if r == 0:
+                ax.set_title("Sparsity only" if c == 0 else "+ Total variation", fontsize=11)
+            if c == 0:
+                ax.set_ylabel(label, fontsize=10)
+    fig.suptitle("Effect of the total-variation prior on each in-model gate\n"
+                 "(signal outlined white, distractor red dashed; maps averaged over seeds)", fontsize=10)
+    fig.tight_layout(rect=[0, 0, 1, 0.95]); fig.savefig(path, dpi=200, bbox_inches="tight"); plt.close(fig)
+
+
 def fig_faithfulness(path):
     df = pd.read_csv(REPO_ROOT / "results/sim_attribution_benchmark.csv")
     sig = [df[df.method == m]["iou_true"].mean() for m in PANEL]
@@ -112,27 +154,34 @@ def fig_frontier(path):
     df = df[df.tv == 0.05]
     fig, ax = plt.subplots(figsize=(6.2, 4.6))
     styles = {"l0": ("#1b9e77", "o", "L0 gate"), "stg": ("#7570b3", "s", "STG gate"),
-              "ours": ("#d95f02", "^", "Ours (TV mask)")}
+              "ours": ("#d95f02", "^", "TV-Mask")}
     for m, (c, mk, lab) in styles.items():
         g = df[df.method == m].groupby("lam").agg(f1=("f1", "mean"), iou=("iou_true", "mean")).reset_index()
         g = g.sort_values("f1")
         ax.plot(g.f1, g.iou, marker=mk, color=c, label=lab, ms=7, lw=1.5)
     ax.set_xlabel("Predictive F1 (higher better) →")
     ax.set_ylabel("Signal IoU (higher better) →")
-    ax.set_title("Faithfulness × accuracy frontier (sweep over sparsity λ)")
+    ax.set_title("Faithfulness × accuracy frontier (sweep over sparsity weight λ)")
     ax.legend(fontsize=9, loc="lower left")
-    ax.annotate("ours reaches high F1\nL0/STG cannot", xy=(0.60, 0.72), xytext=(0.50, 0.55),
+    ax.annotate("TV-Mask reaches\nhigh F1; L0/STG cannot", xy=(0.60, 0.72), xytext=(0.50, 0.55),
                 fontsize=8, arrowprops=dict(arrowstyle="->", color="gray"))
     fig.tight_layout(); fig.savefig(path, dpi=200, bbox_inches="tight"); plt.close(fig)
 
 
 def main():
-    print("training seed 0 for attribution panel ...")
-    maps = collect_maps()
-    fig_panel(maps, WRITEUP / "sim1_attributions.png")
+    cache = REPO_ROOT / "results" / "sim_tv_pairs.npz"
+    if cache.exists():
+        print("loading cached TV ablation pairs ...")
+        z = np.load(cache)
+        pairs = {g: {t: z[f"{g}_{t}"] for t in ("noTV", "TV")} for g in ("ours", "l0", "stg")}
+    else:
+        print("training TV ablation pairs (averaged over seeds) ...")
+        pairs = collect_tv_pairs()
+        np.savez(cache, **{f"{g}_{t}": pairs[g][t] for g in pairs for t in pairs[g]})
+    fig_tv_sidebyside(pairs, WRITEUP / "sim1_tv_sidebyside.png")
     fig_faithfulness(WRITEUP / "sim1_faithfulness.png")
     fig_frontier(WRITEUP / "sim1_frontier.png")
-    print("wrote sim1_attributions.png, sim1_faithfulness.png, sim1_frontier.png to write_up/")
+    print("wrote sim1_tv_sidebyside.png, sim1_faithfulness.png, sim1_frontier.png")
 
 
 if __name__ == "__main__":
