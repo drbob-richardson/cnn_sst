@@ -65,7 +65,7 @@
 \begin{abstract}
 Attribution methods are widely used to explain the predictions of convolutional neural networks (CNNs) over spatial fields, but spatial dependence makes attribution ill-posed: when neighbouring inputs are highly correlated, predictive credit can be assigned almost arbitrarily among them, and post-hoc saliency maps become noisy and unstable. We study an in-model alternative in which a learnable input mask is trained jointly with the predictor and regularized by a \emph{structured-sparsity} penalty that combines an $\ell_1/\ell_2$-style sparsity term with a total-variation (TV) term encouraging spatial smoothness---the fused-lasso / Markov-random-field prior familiar from spatial statistics, applied here to a learned attribution map.
 
-On synthetic data with known ground-truth signal and distractor regions, we show that (i) the TV penalty significantly improves the faithfulness of learned attribution and, applied as a modular add-on, improves not only our mask but also stochastic-gate baselines ($L_0$ and STG); and (ii) the TV-Mask occupies a favourable point on the faithfulness--accuracy frontier, delivering faithful attribution without degrading---and slightly improving---predictive performance, whereas sparsity-only gates achieve marginally sharper localization only by collapsing the predictor. We apply the method to precipitation forecasting from atmospheric circulation on the WeatherBench~2 reanalysis. Predicting regional precipitation extremes from the global geopotential field is a genuinely nonlinear task---a convolutional network beats its linear counterpart by a wide margin on the same input---and there the learned mask is not merely faithful but the \emph{most} faithful attribution available: across eight seeds and three metrics it agrees with a lagged-correlation reference significantly better than every learned-gate and post-hoc baseline (paired Wilcoxon $p\le0.02$), at no cost in predictive accuracy, with the coarse tiled mask sharpest of all. We are explicit about limitations, including a failure mode in which sparsity-driven masks are captured by cheap spurious shortcuts, and the requirement that the predictor depend nonlinearly on the masked field for attribution to be identifiable.
+On synthetic data with known ground-truth signal and distractor regions, we show that (i) the TV penalty significantly improves the faithfulness of learned attribution and, applied as a modular add-on, improves not only our mask but also stochastic-gate baselines ($L_0$ and STG); and (ii) the TV-Mask occupies a favourable point on the faithfulness--accuracy frontier, delivering faithful attribution without degrading---and slightly improving---predictive performance, whereas sparsity-only gates achieve marginally sharper localization only by collapsing the predictor. We apply the method to precipitation forecasting from atmospheric circulation on the WeatherBench~2 reanalysis. Predicting regional precipitation extremes from the global geopotential field is a genuinely nonlinear task---a convolutional network beats its linear counterpart by a wide margin on the same input---and there, across eight seeds and three metrics, the learned mask aligns with a lagged-correlation reference significantly better than every learned-gate and post-hoc baseline (paired Wilcoxon $p\le0.02$), at no cost in predictive accuracy and with the coarse tiled mask sharpest of all; deletion and insertion tests confirm its highlighted cells carry the predictor's skill. We frame the mask as a minimum-risk, spatially regularized predictive bottleneck and are explicit about its limits: a linear predictor makes the mask exactly non-identifiable, a nonlinear one makes it data-informed but only up to predictively-equivalent masks (the prior then selecting a spatially coherent representative), and sparsity-driven masks can be captured by cheap spurious shortcuts.
 \end{abstract}
 
 
@@ -95,7 +95,7 @@ The regularization side of the mask connects it to a long line of input-masking 
 \paragraph{Contributions.} This paper makes three contributions.
 \begin{itemize}
   \setlength{\itemsep}{2pt}
-  \item \textbf{An in-model spatial attribution method with a regularization character.} The TV-Mask is a learnable, jointly-trained input gate whose values double as a spatial importance map. Because it multiplicatively attenuates inputs, it simultaneously acts as a structured, learned form of dropout, and we show it preserves---and can slightly improve---predictive accuracy rather than trading it away.
+  \item \textbf{An in-model spatial attribution method with a regularization character.} The TV-Mask is a learnable input gate whose values double as a spatial importance map. It is distinguished from prior masked-attribution work on four precise axes: it is \emph{global} (one mask shared across the data, not per-image), \emph{in-model} (trained jointly with the predictor, not fitted post hoc to a frozen one), \emph{spatial-statistical} (regularized by a total-variation / fused-lasso prior, with a population bottleneck target, Section~\ref{sec:theory}), and \emph{empirically benchmarked} against learned-gate and post-hoc baselines. Because it multiplicatively attenuates inputs it also acts as a structured, learned form of dropout, and we show it preserves---and can slightly improve---predictive accuracy rather than trading it away.
   \item \textbf{A robust comparison of in-model and post-hoc attribution.} On synthetic data with known ground truth and on reanalysis data, we benchmark the method against both learned in-model gates ($L_0$, stochastic gates, spatial attention) and post-hoc methods (saliency, integrated gradients, gradient SHAP, Grad-CAM), over many seeds and with paired significance tests, and report a faithfulness--accuracy frontier.
   \item \textbf{Total variation as a modular prior for existing in-model gates.} The smoothness term is not specific to our gate: applied as a drop-in add-on to $L_0$ and stochastic gates it improves \emph{their} faithfulness as well, identifying TV as a general structured-sparsity prior for learned spatial attribution rather than a feature of one architecture.
 \end{itemize}
@@ -115,21 +115,15 @@ We propose a model-integrated attribution framework for convolutional neural net
 
 \subsection{Model Architecture}
 
-Let \( x \in \mathbb{R}^{H \times W} \) denote an input spatial feature map. The model learns a real-valued spatial mask \( m \in [0, 1]^{H \times W} \), which is applied elementwise to the input via Hadamard product, yielding a masked input \( \tilde{x} = x \odot m \). This masked input is passed to a convolutional neural network \( f_\theta(\cdot) \), yielding prediction \( \hat{y} = f_\theta(\tilde{x}) \). The mask \( m \) is itself a function of the input, computed by a gating mechanism \( g_\phi(x) \), where \( \phi \) denotes the parameters of the mask module.
+Let \( x \in \mathbb{R}^{H \times W} \) denote an input spatial field. The model multiplies the input by a learned spatial mask \( m \in [0, 1]^{H \times W} \) via Hadamard product, \( \tilde{x} = x \odot m \), and passes the masked field to a convolutional neural network \( f_\theta(\cdot) \), giving \( \hat{y} = f_\theta(\tilde{x}) \). Crucially, $m$ is a \emph{single global mask}: it is parameterized by learnable scores that do \emph{not} depend on the input, is shared across all examples, and is trained jointly with the network weights $\theta$. It therefore answers a global question---which locations the trained model relies on across the data---rather than producing a different explanation for each image, as instancewise perturbation masks do \citep{Fong2017MeaningfulPerturbation,Chen2018L2X}. An instancewise variant $m=g_\phi(x)$ is a straightforward extension but is not what we study here.
 
-To construct the mask, each spatial location \( k \) is associated with a learnable importance score \( z_k^{(m)} \in \mathbb{R} \). These scores are passed through a temperature-controlled sigmoid activation:
-
+Concretely, each location \( k \) carries a learnable score \( z_k \in \mathbb{R} \), mapped to a mask value through a temperature-controlled sigmoid
 \[
-m_k = \sigma\left( \frac{z_k^{(m)}}{\tau} \right),
+m_k = \sigma\!\left( z_k / \tau \right), \qquad \tilde{x}_k = m_k \, x_k,
 \]
+where \( \tau > 0 \) controls the sharpness of the gate (Section~\ref{sec:methods} below anneals it). The mask is a differentiable gating layer, so the same scores both shape the input and serve as the importance map.
 
-where \( \sigma(\cdot) \) denotes the standard sigmoid function and \( \tau > 0 \) is a temperature parameter controlling the sharpness of the activation. The masked input is then given by
-
-\[
-\tilde{x}_k = m_k \cdot x_k,
-\]
-
-where each pixel is modulated by its corresponding mask value. This mechanism allows the model to dynamically suppress or retain information from each spatial location, based on its learned relevance to the prediction task. The mask acts as a differentiable gating layer, encouraging the model to focus on a sparse and interpretable subset of input regions.
+\paragraph{Tiled masks.} To control attribution resolution and computational cost we optionally share one score per \( K\times K \) tile: the score grid has size \( \lceil H/K\rceil\times\lceil W/K\rceil \) and is expanded to the full grid by repetition, so the mask is piecewise constant within each tile. The total-variation penalty (below) is then applied on the \emph{tile grid}---i.e.\ to differences between adjacent tiles---so that tiling supplies within-tile constancy and TV supplies between-tile smoothness; the pixel mask is the special case \( K=1 \). Throughout, ``TV-Mask ($K\times K$)'' denotes this tiled mask with the total-variation penalty.
 
 
 
@@ -139,18 +133,18 @@ Training proceeds by minimizing a composite loss function that balances predicti
 
 \begin{equation}
 \mathcal{L} = \mathrm{BCE}(\hat{y}, y)
-+ \lambda_{\text{sp}} \cdot \frac{1}{K} \sum_{k} |m_k|^\gamma
-+ \lambda_{\text{TV}} \cdot \frac{1}{|\mathcal{N}|} \sum_{(i,j)\in\mathcal{N}} |m_i - m_j|^\gamma
++ \lambda_{\text{sp}} \cdot \frac{1}{K} \sum_{k} m_k^2
++ \lambda_{\text{TV}} \cdot \frac{1}{|\mathcal{N}|} \sum_{(i,j)\in\mathcal{N}} \lvert m_i - m_j\rvert ,
 \label{eq:loss1}
 \end{equation}
 
 \begin{itemize}
-    \item \( \mathrm{BCE}(\hat{y}, y) \) is the binary cross-entropy loss between the predicted logits \( \hat{y} \) and the true label \( y \).
-    \item The sparsity penalty (weighted by \( \lambda_{\text{sp}} \)) encourages the mask to be sparse, limiting the number of significant spatial locations.
-    \item The total variation term (weighted by \( \lambda_{\text{TV}} \)) promotes spatial smoothness in the mask by penalizing the absolute differences between neighboring pixel values. Here, \( \mathcal{N} \) denotes the set of adjacent pixel pairs.
+    \item \( \mathrm{BCE}(\hat{y}, y) \) is the binary cross-entropy between the predicted logits \( \hat{y} \) and the label \( y \).
+    \item The sparsity penalty (weight \( \lambda_{\text{sp}} \)) shrinks the mask magnitude, driving uninformative locations toward zero.
+    \item The total-variation penalty (weight \( \lambda_{\text{TV}} \)) is the \( \ell_1 \) norm of spatial differences over adjacent pairs \( \mathcal{N} \); it promotes piecewise-constant, edge-preserving masks.
 \end{itemize}
 
-All regularization terms are normalized by the number of spatial units (or pairs) to ensure consistent behavior across different input resolutions. The exponent parameter \( \gamma \in \{1, 2\} \) controls the form of the penalization. When \( \gamma = 1 \), the regularization promotes sparsity in the style of an \( \ell_1 \)-norm penalty, while \( \gamma = 2 \) corresponds to an \( \ell_2 \)-style penalty that encourages small but diffuse activations. In our experiments, both values produced qualitatively similar saliency masks, with \( \gamma = 2 \) typically yielding smoother and lower-magnitude mask activations. This choice offers a tunable trade-off between promoting sharp selectivity and preserving gradient stability during optimization.
+All penalties are normalized by the number of locations (or edges) so the weights transfer across input resolutions. Two choices deserve comment. First, the edge term uses the \emph{\( \ell_1 \)} norm of differences: this is the genuine total-variation / fused-lasso penalty, which preserves edges and favours region-shaped masks. Replacing it with squared differences \( \sum_{(i,j)} (m_i-m_j)^2 \) would instead be \emph{quadratic graph (Laplacian / Tikhonov) smoothing}, which blurs region boundaries; we therefore reserve the name ``total variation'' for the \( \ell_1 \) form and do not use the quadratic edge penalty. Second, for the sparsity term we use a squared (\( \ell_2 \)) penalty, which we found optimizes more stably in joint training than \( \ell_1 \); pairing an \( \ell_1 \) sparsity term with the \( \ell_1 \) edge term would recover the fused lasso exactly, and the prior interpretation below is unchanged in either case.
 
 \paragraph{A structured-sparsity prior.}
 The two penalties in \eqref{eq:loss1} together impose a \emph{structured-sparsity} prior on the mask: the sparsity term limits the number of active locations, while the total-variation term couples neighbouring locations so that active regions are spatially contiguous rather than scattered. This is precisely the prior underlying the fused lasso \citep{Tibshirani2005FusedLasso} and total-variation denoising \citep{ROF1992}, and is equivalent to a maximum-a-posteriori estimate under a Laplacian Markov-random-field smoothness prior combined with a sparsity-inducing marginal---a combination long used for spatial regularization in statistics. What is new here is the \emph{target} of the prior: rather than regularizing regression coefficients or a post-hoc per-image perturbation mask \citep{Fong2017MeaningfulPerturbation,Dabkowski2017RealTime}, or a per-token attention transform \citep{Martins2020TVMax}, we regularize a single, globally-learned, in-model attribution gate that is trained jointly with the predictor. In Section~\ref{sec:sim} we show on ground-truth data that the smoothness term measurably improves attribution faithfulness, and that this benefit is not specific to our gate but transfers to other learned gates ($L_0$, STG) as a modular add-on.
@@ -204,74 +198,150 @@ This tiling strategy dramatically reduces the number of learned mask parametersâ
 Despite the increased training cost, our approach remains far more efficient than perturbation-based attribution techniques such as SHAP or occlusion, which require repeated forward passes for each input. Once trained, both the per-pixel and tiled mask variants incur negligible overhead at inference time, producing predictions and saliency maps in a single forward pass.
 
 
-\section{Identifiability and the Structured-Sparsity Prior}\label{sec:theory}
+\section{What the Mask Estimates, and Why}\label{sec:theory}
 
-The learned mask is meant to answer ``which input locations does the predictor use?'' For that
-question to have a data-driven answer, two conditions must hold: the predictor must depend on the
-input \emph{nonlinearly}, and the penalty on the mask must encode the spatial structure of the
-signal. We make both precise; together they justify the two design choices of the method---a
-nonlinear backbone and a total-variation prior---and the deliberate choice of a nonlinear
-application.
+We do not attempt a general identifiability theorem for neural networks; that is both hard and easy
+to overstate. Instead we give a clean statistical target, an exact non-identifiability result in the
+linear case, an honest equivalence-class statement for the nonlinear case, a structured-recovery
+argument for the total-variation prior, and an operational notion of faithfulness. These make
+precise what the mask is and what it is not.
 
-\subsection{A linear predictor makes the mask unidentifiable}
-Write the input as a vector $x\in\mathbb R^{d}$ ($d=HW$), the mask as $m\in[0,1]^{d}$, and the
-masked input as $x\odot m$. Suppose the predictor is generalized-linear with link $h$:
-$\hat y = h\!\big(w^\top (x\odot m)+b\big)$. Then
-\[
-w^\top (x\odot m) \;=\; \sum_{k=1}^{d} w_k m_k\, x_k \;=\; \sum_{k=1}^{d} \beta_k\, x_k,
-\qquad \beta_k := w_k m_k,
-\]
-so the prediction---and hence the data-fit (likelihood) term of the loss---depends on $(w,m)$
-\emph{only} through the products $\beta_k=w_k m_k$.
+\subsection{The mask as a minimal sufficient spatial bottleneck}\label{sec:theory-target}
+Write the input as a vector $x\in\mathbb R^{d}$ ($d=HW$) and the mask as $m\in[0,1]^{d}$. Let $D$ be
+the grid difference (edge) operator, so $\lVert Dm\rVert_1=\sum_{(i,j)\in\mathcal N}|m_i-m_j|$ is the
+total variation of $m$, and let $\Omega_{\mathrm{sp}}$ be a sparsity penalty. We take the population
+target to be the regularized predictive bottleneck
+\begin{equation}
+m^\star \in \arg\min_{m\in[0,1]^d}\Big\{\;
+\inf_{\theta\in\Theta}\ \mathbb E\big[\ell\big(Y, f_\theta(X\odot m)\big)\big]
+\;+\;\lambda_{\mathrm{sp}}\,\Omega_{\mathrm{sp}}(m)
+\;+\;\lambda_{\mathrm{TV}}\,\lVert Dm\rVert_1\;\Big\}.
+\label{eq:target}
+\end{equation}
+This is the estimand that joint training approximates, and it frames the mask not as ``the true
+attribution'' in any absolute sense but as the \emph{minimum-risk, spatially regularized predictive
+bottleneck}: the sparsest, most spatially coherent gating of the input through which a model in
+$\Theta$ can still predict $Y$. It is a well-defined statistical target. It also connects the method
+to perturbation-mask explanations, which optimize an explicit per-image mask against a frozen
+classifier under smoothness or area penalties \citep{Fong2017MeaningfulPerturbation,Fong2019Extremal,Dabkowski2017RealTime};
+we instead learn a single global mask jointly with the predictor. Information-theoretically, when
+$\ell$ is the cross-entropy the inner risk is minimized at the conditional entropy
+$H(Y\mid X\odot m)$, so $m^\star$ is a structured (sparse, spatially-coupled) version of selecting
+the spatial subset that preserves the most predictive information about $Y$ \citep{Chen2018L2X}.
+
+\subsection{Exact non-identifiability under a linear predictor}\label{sec:theory-linear}
+Suppose the predictor is generalized-linear with link $h$: $\hat y = h(w^\top (x\odot m)+b)$. Then
+$w^\top (x\odot m)=\sum_k w_k m_k x_k=\sum_k\beta_k x_k$ with $\beta_k:=w_k m_k$, so the prediction
+depends on $(w,m)$ only through the products $\beta_k$.
 
 \begin{proposition}[Non-identifiability under linearity]\label{prop:lin}
-Let $m\in(0,1]^{d}$ and let $m'\in(0,1]^{d}$ be any other mask. Setting $w'_k = w_k m_k/m'_k$
-gives $w'^\top(x\odot m') = w^\top(x\odot m)$ for every $x$. The parameterizations $(w,m)$ and
-$(w',m')$ are therefore observationally indistinguishable: they produce identical predictions, and
-identical likelihood, on every input.
+Let $m\in(0,1]^{d}$ and let $m'\in(0,1]^{d}$ be any other mask. Setting $w'_k = w_k m_k/m'_k$ gives
+$w'^\top(x\odot m') = w^\top(x\odot m)$ for every $x$. The parameterizations $(w,m)$ and $(w',m')$
+are observationally indistinguishable: they produce identical predictions, and identical
+likelihood, on every input.
 \end{proposition}
 
-\noindent The data thus constrain $m$ only through the products $w_k m_k$; the mask returned by
-training is fixed \emph{entirely by the penalty}, not by the predictive structure. Whatever
-``important region'' a sparsity or TV penalty yields on a linear model is an artifact of the
-regularizer. This is the precise sense in which localizing a linear model's reliance on individual
-correlated inputs is ill-posed---the credit $w_k m_k$ can be reassigned between the weight and the
-mask at will---and a concrete warning against reading ``important inputs'' off a linear or
-linearized model when the process is nonlinear.
+\noindent The data therefore constrain $m$ only through the products $w_k m_k$; the mask is fixed
+\emph{entirely by the penalty}, not by the predictive structure, and whatever ``important region'' a
+sparsity or TV penalty yields on a linear model is an artifact of the regularizer. We present this
+as a \emph{warning}: it is a concrete reason not to read ``important inputs'' off a linear or
+linearized model when the underlying process is nonlinear, and the motivation for both a nonlinear
+backbone and a nonlinear application.
 
-\subsection{Nonlinearity restores identifiability}
-The absorption $w'_k=w_k m_k/m'_k$ in Proposition~\ref{prop:lin} relies on the predictor being
-linear in $x\odot m$, so that a rescaling of the input along coordinate $k$ can be undone by the
-corresponding weight. For a nonlinear predictor $f$ this cancellation is unavailable:
-$f(x\odot m)$ cannot in general be rewritten as $f(x\odot m')$ by adjusting downstream parameters,
-because the intervening nonlinearities do not commute with coordinatewise rescaling. The likelihood
-term then genuinely depends on $m$ beyond the products $w_k m_k$, and the mask becomes informed by
-the data---masking a location the model truly uses degrades the fit, while masking an irrelevant or
-redundant one does not. A nonlinear predictor is therefore a prerequisite for the mask to carry
-attributional content, which is why our application deliberately targets precipitation extremes, a
-regime we verify is nonlinearly predictable (Table~\ref{tab:precip-pred}), rather than a near-linear
-target on which the mask would be arbitrary.
+\subsection{Predictive equivalence classes under correlated fields}\label{sec:theory-equiv}
+Nonlinearity removes the \emph{exact} degeneracy of Proposition~\ref{prop:lin}: the absorption
+$w'_k=w_k m_k/m'_k$ relies on the predictor being linear in $x\odot m$, and for a nonlinear $f$ the
+intervening nonlinearities do not commute with coordinatewise rescaling, so the risk term genuinely
+depends on $m$ and the mask becomes data-informed. We are careful, however, not to claim that
+nonlinearity \emph{restores identifiability}. Networks carry their own parameter symmetries, some
+architectures can partially compensate for a masked input, and---most relevant here---spatial
+dependence creates whole families of masks that are predictively interchangeable.
 
-\subsection{Total variation as a structured-sparsity prior}
-Nonlinearity makes the mask identifiable in principle, but spatial dependence leaves it weakly
-determined in practice: when neighbouring inputs are highly correlated, many masks fit almost
-equally well and the penalty must select among them. The penalty in \eqref{eq:loss1} is, up to an
-additive constant, the negative log-density of a prior
+\begin{proposition}[Risk-equivalence is the resolution limit]\label{prop:equiv}
+Suppose two masks $m,m'$ induce the same conditional law, $P(Y\mid X\odot m)=P(Y\mid X\odot m')$
+almost surely. Then for any predictor family rich enough to realize the Bayes predictor under each
+masking, $m$ and $m'$ attain the same optimal risk $\inf_\theta\mathbb E[\ell(Y,f_\theta(X\odot m))]$.
+Consequently no attribution criterion that depends on the data only through predictive risk can
+prefer one to the other.
+\end{proposition}
+
+\noindent The proof is immediate, since the optimal risk is a functional of the conditional law the
+two masks share. The practical content is that when neighbouring grid cells are strongly correlated,
+masking a cell versus its near-duplicate neighbour leaves the predictive distribution essentially
+unchanged, so the two lie in (approximately) the same equivalence class. \emph{Attribution by
+masking is thus identifiable only up to risk-equivalent masks}---a statement we can defend---rather
+than pointwise. This reframes the penalty's role: it does not break a tie the data could resolve, it
+\emph{selects a canonical representative} of an equivalence class the data genuinely cannot resolve.
+
+\subsection{Total variation selects the contiguous representative}\label{sec:theory-tv}
+Which representative should we report? For a spatial field the natural choice is the spatially
+coherent one: predictive information arrives in regions, not isolated pixels, so among
+risk-equivalent masks we prefer the one whose support is contiguous. Writing the penalty in
+\eqref{eq:loss1} as a negative log-prior,
+$p(m)\propto\exp(-\lambda_{\mathrm{sp}}\Omega_{\mathrm{sp}}(m)-\lambda_{\mathrm{TV}}\lVert Dm\rVert_1)$,
+the trained mask is the MAP estimate under a sparsity-inducing marginal and a total-variation
+(Laplacian Markov-random-field) edge prior. The $\ell_1$ edge penalty $\lVert Dm\rVert_1$ is
+deliberate: it is the genuine total-variation / fused-lasso term, with $\Omega_{\mathrm{sp}}=\lVert
+m\rVert_1$ recovering the fused lasso exactly \citep{Tibshirani2005FusedLasso}. Its recovery behaviour
+for blocky, piecewise-constant (``cartoon'') signals is well understood: the fused lasso recovers
+region-shaped supports stably \citep{Rinaldo2009Fused}, and two-dimensional total-variation denoising
+attains near-optimal rates for such signals \citep{Hutter2016TVrates}. The squared-difference
+alternative $\lVert Dm\rVert_2^2$ is \emph{quadratic graph (Laplacian / Tikhonov) smoothing}, which
+blurs edges and shares none of these recovery guarantees; we use it only as a contrast and reserve
+the name ``total variation'' for the $\ell_1$ edge penalty.
+
+The selection effect is the standard fused-lasso variance reduction, read as an attribution
+statement. Abstracting away the network, suppose training produces a noisy importance surface
+$\hat a=a^\star+\varepsilon$ with $a^\star$ piecewise constant on a contiguous region $R$ and
+$\varepsilon$ mean-zero. The TV-denoised estimate
+$\arg\min_m\lVert m-\hat a\rVert_2^2+\lambda_{\mathrm{TV}}\lVert Dm\rVert_1$ averages $\hat a$ over the
+interior of $R$ (only the $|\partial R|$ boundary edges pay the penalty), reducing interior variance
+at the cost of a small boundary bias; a pure sparsity penalty couples no neighbours and cannot
+average down that noise, so it fragments the region \citep{Rinaldo2009Fused,Hutter2016TVrates}. We do
+not claim this carries over verbatim to the neural setting: Section~\ref{sec:sim} (known ground
+truth) and Section~\ref{sec:precip} (reanalysis) test whether the same bias helps when the importance
+surface is produced by a jointly-trained CNN.
+
+\subsection{Faithfulness as deletion / preservation risk}\label{sec:theory-deletion}
+The bottleneck target supplies an operational notion of faithfulness that needs no ground truth.
+Define the deletion risk of a mask,
 \[
-p(m)\;\propto\;\exp\!\Big(-\lambda_{\mathrm{sp}}\textstyle\sum_k |m_k|^\gamma
-\;-\;\lambda_{\mathrm{TV}}\sum_{(i,j)\in\mathcal N}|m_i-m_j|^\gamma\Big),
+\Delta(m)\;=\;\mathbb E\big[\ell\big(Y,f(X\odot m)\big)\big]-\mathbb E\big[\ell\big(Y,f(X)\big)\big].
 \]
-so the trained mask is a maximum-a-posteriori estimate under a prior that is simultaneously
-sparsity-inducing (few active locations) and Markov-random-field smooth (active locations form
-contiguous regions). For $\gamma=1$ this is exactly the fused-lasso / total-variation prior
-\citep{Tibshirani2005FusedLasso,ROF1992}. Its relevance to spatial attribution is that the signal
-in a geophysical field is itself spatially contiguous: predictive information arrives in coherent
-regions, not isolated pixels. When the true support is a union of contiguous regions, the fused
-lasso recovers it more stably, and from fewer effective samples, than a sparsity penalty alone,
-which fragments the region and is sensitive to collinearity \citep{Rinaldo2009Fused,Tibshirani2005FusedLasso}.
-The TV term encodes precisely the prior belief that the answer to ``where does the model look?''
-should be a region. Section~\ref{sec:sim} shows on known ground truth that this prior measurably
-improves faithfulness, and Section~\ref{sec:precip} that it does so on reanalysis data.
+In the perturbation view of explanation \citep{Petsiuk2018RISE,Yeh2019Infidelity}, a mask is faithful
+if the locations it down-weights are ones the model can lose with little increase in $\Delta$ and the
+locations it keeps are ones it cannot. Objective \eqref{eq:target} is precisely a spatially-regularized
+minimization of a deletion-type risk, so the learned mask is by construction a low-complexity solution
+to a preservation/deletion problem. Section~\ref{sec:precip} reports the corresponding deletion and
+insertion curves, which test directly---without any reference map---whether the highlighted cells
+carry the predictor's skill.
+
+\subsection{When the mask fails: shortcut capture}\label{sec:theory-shortcut}
+Because the objective rewards \emph{cheap} predictive regions, it can prefer a spurious shortcut to a
+genuine but costly cause.
+\begin{proposition}[Shortcut capture]\label{prop:shortcut}
+Let a causal region $C$ and a spurious region $S$ each reduce the optimal risk by $\Delta R(C)$ and
+$\Delta R(S)$ when used, at regularization costs $\mathrm{cost}(C),\mathrm{cost}(S)$ (sparsity plus
+TV). If $S$ is similarly predictive but cheaper, so that
+$\Delta R(S)-\lambda\,\mathrm{cost}(S) > \Delta R(C)-\lambda\,\mathrm{cost}(C)$, then the regularized
+objective \eqref{eq:target} attains a lower value on the mask supported on $S$, and selects it.
+\end{proposition}
+\noindent This formalizes the failure we exhibit empirically in Section~\ref{sec:sim-limitation}, where
+a compact spurious region is selected over a larger causal one: it is a principled consequence of
+trading risk against complexity, not a quirk, and it is why we do not claim robustness to spurious
+correlation.
+
+\subsection{Relationship to attribution axioms}\label{sec:theory-axioms}
+Finally, we situate the method against the axioms that motivate gradient- and game-theoretic
+attributions \citep{Sundararajan2017IG,Lundberg2017SHAP}, without claiming to satisfy them.
+\emph{Sensitivity:} if masking a region changes predictive risk, the optimal mask cannot ignore it
+unless the sparsity/TV cost dominates---a sensitivity property inherited from the deletion objective,
+modulated by the prior. \emph{Implementation invariance:} our mask is \emph{not}
+implementation-invariant, since it is trained jointly with a particular architecture, so two networks
+computing the same function may yield different masks; this is a genuine limitation of any in-model
+method, stated rather than hidden. \emph{Completeness / local accuracy:} not applicable, because the
+mask is a single global spatial bottleneck rather than an additive decomposition of one prediction,
+and so makes no completeness claim.
 
 \section{Simulation Study: Faithful Attribution under Known Ground Truth}\label{sec:sim}
 
@@ -521,7 +591,7 @@ strengthens its use as the ``important region'' in the overlap (IoU) comparison:
 well only by recovering circulation features already known to drive the target. A faithful
 attribution should concentrate there.
 
-\subsection{The learned mask is the most faithful attribution}
+\subsection{The learned mask aligns most closely with the statistical reference}
 We train the ungated baseline, the TV-Mask at pixel / $2\times2$ / $4\times4$ resolution, and the
 $L_0$, stochastic-gate (STG), and spatial-attention baselines, and compute the four post-hoc
 attributions (saliency, integrated gradients, gradient SHAP, Grad-CAM) on each seed's ungated model.
@@ -532,10 +602,13 @@ against every other method (Table~\ref{tab:precip}).
 
 Three findings stand out. First, \emph{gating costs nothing}: every model, gated or not, attains
 test AUROC $0.79$--$0.80$, so as in the simulations the mask buys interpretability for free.
-Second, \emph{the TV-Mask is the single most faithful attribution available}---at $4\times4$ tiling
-it attains the best Pearson, Spearman, and top-cell IoU of any method, significantly exceeding
-every learned-gate and post-hoc baseline (paired Wilcoxon $p=0.008$ against all, the floor
-attainable at eight seeds, and $p=0.016$ against the strongest competitor, plain saliency). Third,
+Second, \emph{the TV-Mask aligns most closely with the statistical reference} of any method
+tested---at $4\times4$ tiling it attains the best Pearson, Spearman, and top-cell IoU, significantly
+exceeding every learned-gate and post-hoc baseline (paired Wilcoxon $p=0.008$ against all, the floor
+attainable at eight seeds, and $p=0.016$ against the strongest competitor, plain saliency). We say
+``most aligned'' rather than ``most faithful'': the reference is a convergent-validity check, not
+ground truth (Section~\ref{sec:precip-ref}), and we test faithfulness directly with deletion and
+insertion below. Third,
 the tiling knob behaves exactly as the structured-sparsity thesis predicts: agreement rises
 \emph{monotonically} with spatial coupling, from $0.15$ (pixel) to $0.24$ ($2\times2$) to $0.40$
 ($4\times4$), at no cost in accuracy. Coarser tiles impose a stronger smoothness prior, and a
@@ -555,8 +628,8 @@ spurious zonal bands and the per-pixel methods are dominated by noise.
   seeds), scored against the lagged-correlation reference by Pearson agreement, Spearman rank
   correlation, and top-10\% IoU; AUROC is the predictor's test skill (``---'' for post-hoc methods,
   which share the ungated model). The last column is the paired Wilcoxon $p$-value for Pearson
-  agreement against the $4\times4$ TV-Mask. The TV-Mask is the most faithful on all three metrics,
-  significantly beating every baseline, at no accuracy cost.}
+  agreement against the $4\times4$ TV-Mask. The TV-Mask aligns most closely with the reference on all
+  three metrics, significantly beating every baseline, at no accuracy cost.}
 \label{tab:precip}
 \resizebox{\textwidth}{!}{%
 \begin{tabular}{lccccc}
@@ -589,6 +662,58 @@ Grad-CAM                 & $-0.219\pm0.019$ & $-0.385\pm0.023$ & $0.023\pm0.023$
   \label{fig:precip-maps}
 \end{figure}
 
+\subsection{Do the highlighted cells carry skill? Deletion and insertion}
+Agreement with the correlation reference is convergent validity, not ground truth, so we also test
+faithfulness directly, with the deletion/insertion protocol of Section~\ref{sec:theory-deletion}
+\citep{Petsiuk2018RISE,Yeh2019Infidelity}. Using the trained ungated predictor, we rank cells by
+each method's importance and either progressively \emph{delete} the most-important cells (replacing
+them with the climatological baseline, $0$) or, from the all-baseline field, progressively
+\emph{insert} them, tracking test AUROC (Figure~\ref{fig:precip-del}). A faithful map should collapse
+AUROC quickly under deletion and recover it quickly under insertion; we summarize each curve by its
+area (deletion AUC, lower is better; insertion AUC, higher is better; Table~\ref{tab:precip-del}).
+
+The TV-Mask is the most faithful on \emph{both} measures: it has the lowest deletion AUC ($0.577$)
+and the highest insertion AUC ($0.739$), so deleting the cells it highlights degrades the forecast
+fastest and restoring those cells recovers it fastest. Plain saliency is competitive on insertion
+($0.733$) but weaker on deletion, Grad-CAM sits close to the random-ranking baseline, and random
+ranking is worst on both (a sanity check). Crucially this test makes no reference to the correlation
+map---it asks only whether the highlighted cells are the ones the predictor actually relies on---and
+it independently corroborates the reference-agreement result.
+
+\begin{table}[htbp]
+\centering
+\caption{Deletion / insertion faithfulness on the WeatherBench precipitation task (mean over 2
+  seeds), using the ungated predictor and each method's importance ranking. Deletion AUC: area under
+  the AUROC-vs-fraction curve when deleting most-important cells first (\emph{lower} = more
+  faithful). Insertion AUC: same when inserting them first (\emph{higher} = more faithful). The
+  TV-Mask is best on both; random ranking is worst.}
+\label{tab:precip-del}
+\begin{tabular}{lcc}
+\toprule
+\textbf{Method} & \textbf{Deletion AUC $\downarrow$} & \textbf{Insertion AUC $\uparrow$} \\
+\midrule
+\textbf{TV-Mask 4$\times$4} & $\mathbf{0.577}$ & $\mathbf{0.739}$ \\
+STG gate                    & 0.594 & 0.701 \\
+TV-Mask pixel               & 0.595 & 0.702 \\
+$L_0$ gate                  & 0.596 & 0.709 \\
+Saliency                    & 0.596 & 0.733 \\
+Integrated gradients        & 0.620 & 0.729 \\
+Grad-CAM                    & 0.648 & 0.700 \\
+Random ranking              & 0.663 & 0.654 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{wb_precip_deletion.png}
+  \caption{Deletion (left) and insertion (right) curves on the WeatherBench precipitation task. Cells
+    are perturbed most-important-first by each method's ranking; a faithful ranking lies \emph{low}
+    under deletion and \emph{high} under insertion. The TV-Mask collapses and recovers AUROC fastest;
+    random ranking (grey dashed) is the inert baseline.}
+  \label{fig:precip-del}
+\end{figure}
+
 Finally, the cost of the TV penalty scales with the number of mask parameters, so tiling is also
 the practical efficiency knob: it reduces the mask parameter count by a factor of $K^2$ and---as
 the monotone agreement column shows---simultaneously yields cleaner attribution, an unusually
@@ -609,13 +734,15 @@ Two limitations temper these claims. First, the sparsity penalty rewards concent
 on the \emph{cheapest} predictive region; when a non-causal feature is a cheap shortcut, the mask
 can be captured by it (Section~\ref{sec:sim-limitation}). We therefore do not claim robustness to
 spurious correlation, and identify characterizing this failure---when does sparsity-driven masking
-resist versus succumb to shortcuts?---as important future work. Second, a learned input mask is
-only identifiable when the predictor depends on the masked field \emph{nonlinearly}: for a target
-that is effectively linearly predictable, a flexible head can compensate for any single masked
-region and the attribution is no longer well-determined. Our choice of a precipitation target was
-deliberate on this count---we verified (Table~\ref{tab:precip-pred}) that the CNN extracts
-genuinely nonlinear structure the linear model cannot---and the method should not be expected to
-yield identifiable masks on tasks that are essentially linear. On the predictive side,
+resist versus succumb to shortcuts?---as important future work. Second, the mask is not pointwise
+identifiable. A linear predictor makes it \emph{exactly} non-identifiable (Proposition~\ref{prop:lin}),
+and even a nonlinear predictor pins it down only up to predictively-equivalent masks
+(Proposition~\ref{prop:equiv}): under spatially-correlated inputs, near-duplicate cells are
+interchangeable, and the TV prior is what selects a contiguous representative rather than resolving a
+genuine tie. Our choice of a precipitation target was deliberate on this count---we verified
+(Table~\ref{tab:precip-pred}) that the CNN extracts nonlinear structure the linear model cannot, so
+the mask is at least data-informed---but the method should not be expected to yield meaningful masks
+on tasks that are essentially linear. On the predictive side,
 precipitation persistence remains a strong baseline, so we present the application as interpretable
 attribution of the circulation--precipitation relationship rather than as a new forecaster.
 Finally, we fixed the TV weight across methods in the modular study rather than tuning it per gate,
@@ -635,9 +762,9 @@ gate---we showed on synthetic ground truth that the smoothness term significantl
 attribution faithfulness across learned gating mechanisms, and that our mask trades a negligible
 amount of localization for a large gain in predictive fidelity relative to sparsity-only gates.
 Applied to precipitation forecasting on reanalysis data---a genuinely nonlinear regime---the
-learned mask preserves predictive skill and proves to be the most faithful attribution available,
-agreeing with a statistical reference significantly better than every learned-gate and post-hoc
-baseline, with coarser tiles both cheaper and sharper. We hope the structured-sparsity perspective
+learned mask preserves predictive skill, aligns with a statistical reference significantly better
+than every learned-gate and post-hoc baseline, and is confirmed faithful by deletion/insertion
+tests, with coarser tiles both cheaper and sharper. We hope the structured-sparsity perspective
 on learned attribution proves useful for interpretable modeling of high-dimensional environmental
 fields.
 
