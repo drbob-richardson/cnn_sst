@@ -434,8 +434,12 @@ Mask (sparsity only) & 0.453 & 0.000 & 0.723 & 0.631 & $10^{-4}$ \\
 \begin{table}[htbp]
 \centering
 \caption{The four sparsity settings behind the marker sizes in Figures~\ref{fig:sim-modular}
-  and~\ref{fig:sim-frontier}. Marker size increases with the sparsity weight $\lambda$; each gate is
-  swept over its own natural range, and $L_0$ and STG share a grid.}
+  and~\ref{fig:sim-frontier}. Marker size increases with the \emph{sparsity} weight $\lambda$ (the
+  $\ell_2$ term in \eqref{eq:loss1} for the TV-Mask; each gate's own sparsity penalty for $L_0$/STG);
+  each gate is swept over its own natural range, and $L_0$ and STG share a grid. \emph{Only this
+  sparsity weight is varied}: the TV weight is held fixed---toggled between $0$ and
+  $\lambda_{\mathrm{TV}}{=}0.05$ in Figure~\ref{fig:sim-modular}, and fixed at $0.05$ throughout
+  Figure~\ref{fig:sim-frontier}.}
 \label{tab:lambda}
 \begin{tabular}{ccc}
 \toprule
