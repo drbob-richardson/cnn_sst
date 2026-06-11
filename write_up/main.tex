@@ -65,7 +65,7 @@
 \begin{abstract}
 Attribution methods are widely used to explain the predictions of convolutional neural networks (CNNs) over spatial fields, but spatial dependence makes attribution ill-posed: when neighbouring inputs are highly correlated, predictive credit can be assigned almost arbitrarily among them, and post-hoc saliency maps become noisy and unstable. We study an in-model alternative in which a learnable input mask is trained jointly with the predictor and regularized by a \emph{structured-sparsity} penalty that combines an $\ell_1/\ell_2$-style sparsity term with a total-variation (TV) term encouraging spatial smoothness---the fused-lasso / Markov-random-field prior familiar from spatial statistics, applied here to a learned attribution map.
 
-On synthetic data with known ground-truth signal and distractor regions, we show that (i) the TV penalty significantly improves the faithfulness of learned attribution and, applied as a modular add-on, improves not only our mask but also stochastic-gate baselines ($L_0$ and STG); and (ii) the TV-Mask occupies a favourable point on the faithfulness--accuracy frontier, delivering faithful attribution without degrading---and slightly improving---predictive performance, whereas sparsity-only gates achieve marginally sharper localization only by collapsing the predictor. We apply the method to precipitation forecasting from atmospheric circulation on the WeatherBench~2 reanalysis. Predicting regional precipitation extremes from the global geopotential field is a genuinely nonlinear task---a convolutional network beats its linear counterpart by a wide margin on the same input---and there, across eight seeds and three metrics, the learned mask aligns with a lagged-correlation reference significantly better than every learned-gate and post-hoc baseline (paired Wilcoxon $p\le0.02$), at no cost in predictive accuracy and with the coarse tiled mask sharpest of all; deletion and insertion tests confirm its highlighted cells carry the predictor's skill. We frame the mask as a minimum-risk, spatially regularized predictive bottleneck and are explicit about its limits: a linear predictor makes the mask exactly non-identifiable, a nonlinear one makes it data-informed but only up to predictively-equivalent masks (the prior then selecting a spatially coherent representative), and sparsity-driven masks can be captured by cheap spurious shortcuts.
+On synthetic data with known ground-truth signal and distractor regions, the TV-Mask recovers the true region \emph{as faithfully as the strongest learned gates} ($L_0$ and stochastic gates), reaching the same signal-overlap ceiling---but, unlike those sparsity-only gates, which buy localization only by collapsing the predictor, it does so \emph{without sacrificing predictive accuracy}, occupying the favourable corner of the faithfulness--accuracy frontier. We apply the method to precipitation forecasting from atmospheric circulation on the WeatherBench~2 reanalysis. Predicting regional precipitation extremes from the global geopotential field is a genuinely nonlinear task---a convolutional network beats its linear counterpart by a wide margin on the same input---and there, across eight seeds and three metrics, the TV-Mask aligns with a lagged-correlation reference significantly better than every learned-gate and post-hoc baseline (paired Wilcoxon $p\le0.02$), again at no cost in predictive accuracy; deletion and insertion tests confirm its highlighted cells carry the predictor's skill. A coarse \emph{tiled} variant retains this faithfulness at a fraction of the parameters and compute. We frame the mask as a minimum-risk, spatially regularized predictive bottleneck and are explicit about its limits: a linear predictor makes the mask exactly non-identifiable, a nonlinear one makes it data-informed but only up to predictively-equivalent masks (the prior then selecting a spatially coherent representative), and sparsity-driven masks can be captured by cheap spurious shortcuts.
 \end{abstract}
 
 
@@ -86,18 +86,18 @@ Deep learning has become central to spatiotemporal environmental prediction---se
 
 Two broad families of attribution exist. \emph{Post-hoc} methods explain an already-trained network: gradient saliency \citep{Simonyan2014Saliency}, integrated gradients \citep{Sundararajan2017IG}, Grad-CAM \citep{Selvaraju2017GradCAM}, and SHAP \citep{Lundberg2017SHAP} are widely used but can be unstable or manipulable and, being external to the model, need not reflect its internal feature use \citep{Adebayo2018Sanity,Ghorbani2019Fragile}. \emph{In-model} methods instead build attribution into training: gradient-regularized explanations \citep{Ross2017RRR,Ross2018GradReg}, class activation mapping \citep{Zhou2016CAM}, learned attention \citep{Hu2018SENet,Woo2018CBAM}, and---closest to our setting---learnable feature gates that select inputs jointly with the predictor, including $L_0$/hard-concrete gates \citep{Louizos2018L0}, stochastic gates \citep{Yamada2020STG}, and instance-wise selectors \citep{Chen2018L2X,Yoon2019INVASE}. These learned gates penalize \emph{sparsity} but treat input locations as exchangeable, with no notion of spatial structure---precisely what is needed when the inputs form a coherent field.
 
-Our approach is in the in-model family. We attach to a CNN a \emph{learned input mask}: a real-valued spatial map $m\in[0,1]^{H\times W}$ that multiplicatively gates the input, $x\mapsto x\odot m$, before the input reaches the network, and whose values are learned jointly with the predictor. Its distinguishing ingredient is a \emph{total-variation} (TV) penalty on the mask in addition to sparsity, so that the learned attribution is encouraged to be both compact and spatially contiguous. We use two forms throughout: a sparsity-only mask, which we call simply the \textbf{Mask}, and the sparsity-plus-total-variation mask, the \textbf{TV-Mask}; the latter is the method we advocate, and the contrast between them isolates the effect of the smoothness prior.
+We work in the in-model family. We attach to a CNN a \emph{learned input mask}: a real-valued spatial map $m\in[0,1]^{H\times W}$ that multiplicatively gates the input, $x\mapsto x\odot m$, before the input reaches the network, and whose values are learned jointly with the predictor. Its distinguishing ingredient is a \emph{total-variation} (TV) penalty on the mask in addition to sparsity, so that the learned attribution is encouraged to be both compact and spatially contiguous. We use two forms throughout: a sparsity-only mask, which we call simply the \textbf{Mask}, and the sparsity-plus-total-variation mask, the \textbf{TV-Mask}; the latter is the method we advocate, and the contrast between them isolates the effect of the smoothness prior.
 
-A single mechanism thus plays two roles at once, which is the conceptual heart of the method. Viewed as \emph{regularization}, the multiplicative gate is a structured, learned relative of dropout and spatial occlusion: rather than zeroing inputs at random, it learns \emph{which} locations to attenuate and is encouraged, through the TV prior, to do so in spatially coherent blocks. Viewed as \emph{attribution}, the very same learned gate values are the importance map---the magnitude of $m_k$ states how much the trained model relies on location $k$---so the explanation is produced \emph{by} training rather than reconstructed after it. Pairing the two means the regularizer and the explanation are the same object: the prior that makes the mask a good regularizer (sparse, smooth, region-shaped) is exactly the prior that makes it a faithful spatial attribution. This pairing of sparsity and total variation is the structured-sparsity prior of the fused lasso \citep{Tibshirani2005FusedLasso} and total-variation denoising \citep{ROF1992} from spatial statistics, here imposed on a learned attribution map rather than on regression coefficients. The idea of combining TV with sparse attention has appeared inside per-token attention transforms for image captioning \citep{Martins2020TVMax}, and TV-regularized masks have been optimized \emph{post hoc}, one per image, against a frozen classifier \citep{Fong2017MeaningfulPerturbation,Dabkowski2017RealTime}; our contribution is to bring the smoothness prior to a single, globally-learned, in-model gate, to give it a theoretical justification (Section~\ref{sec:theory}), to show on ground-truth data that it measurably improves faithfulness across gating mechanisms, and to apply it to environmental forecasting. We complement prior model-based interpretability such as prototype reasoning \citep{Chen2019ProtoPNet} and concept bottlenecks \citep{Koh2020CBM}.
+A single mechanism thus plays two roles at once, which is the conceptual heart of the method. Viewed as \emph{regularization}, the multiplicative gate is a structured, learned relative of dropout and spatial occlusion: rather than zeroing inputs at random, it learns \emph{which} locations to attenuate and is encouraged, through the TV prior, to do so in spatially coherent blocks. Viewed as \emph{attribution}, the very same learned gate values are the importance map---the magnitude of $m_k$ states how much the trained model relies on location $k$---so the explanation is produced \emph{by} training rather than reconstructed after it. Pairing the two means the regularizer and the explanation are the same object: the prior that makes the mask a good regularizer (sparse, smooth, region-shaped) is exactly the prior that makes it a faithful spatial attribution. This pairing of sparsity and total variation is the structured-sparsity prior of the fused lasso \citep{Tibshirani2005FusedLasso} and total-variation denoising \citep{ROF1992} from spatial statistics, here imposed on a learned attribution map rather than on regression coefficients. The idea of combining TV with sparse attention has appeared inside per-token attention transforms for image captioning \citep{Martins2020TVMax}, and TV-regularized masks have been optimized \emph{post hoc}, one per image, against a frozen classifier \citep{Fong2017MeaningfulPerturbation,Dabkowski2017RealTime}; our contribution is to bring the smoothness prior to a single, globally-learned, in-model gate, to give it a theoretical justification (Section~\ref{sec:theory}), to show on ground truth that it is as faithful as the strongest learned gates while preserving predictive accuracy, and to apply it to environmental forecasting with an efficient tiled variant. We complement prior model-based interpretability such as prototype reasoning \citep{Chen2019ProtoPNet} and concept bottlenecks \citep{Koh2020CBM}.
 
-The regularization side of the mask connects it to a long line of input-masking methods. Dropout randomly masks units during training to prevent overfitting \citep{Hinton2012Dropout,Srivastava2014Dropout}, and its spatial CNN variants---spatial dropout \citep{Tompson2015SpatialDropout,Wu2015DropoutCNN}, Cutout \citep{DeVries2017Cutout}, and random erasing \citep{Zhong2020RandomErasing}---mask contiguous regions to encourage robustness to occlusion. Beyond random masking, partial convolution \citep{Liu2018PartialConv} and gated convolution \citep{Yu2019GatedConv} handle genuinely missing data or selectively attend to informative locations, and gated mechanisms recur in generative audio and language models \citep{Oord2016WaveNet,Dauphin2017GLU} and in environmental prediction \citep{Zhang2024GatedRain}; layer masking \citep{Balasubramanian2023LayerMasking} applies learned masks at intermediate layers to limit the distribution shift masked inputs induce. Our mask differs from all of these in two ways: the masking pattern is \emph{learned and fixed} rather than random, and it is \emph{spatially regularized} so that its pattern is interpretable as attribution rather than serving robustness alone.
+The regularization side of the mask connects it to a long line of input-masking methods. Dropout randomly masks units during training to prevent overfitting \citep{Hinton2012Dropout,Srivastava2014Dropout}, and its spatial CNN variants---spatial dropout \citep{Tompson2015SpatialDropout,Wu2015DropoutCNN}, Cutout \citep{DeVries2017Cutout}, and random erasing \citep{Zhong2020RandomErasing}---mask contiguous regions to encourage robustness to occlusion. Beyond random masking, partial convolution \citep{Liu2018PartialConv} and gated convolution \citep{Yu2019GatedConv} handle genuinely missing data or selectively attend to informative locations, and gated mechanisms recur in generative audio and language models \citep{Oord2016WaveNet,Dauphin2017GLU} and in environmental prediction \citep{Zhang2024GatedRain}; layer masking \citep{Balasubramanian2023LayerMasking} applies learned masks at intermediate layers to limit the distribution shift masked inputs induce. The TV-Mask differs from all of these in two ways: the masking pattern is \emph{learned and fixed} rather than random, and it is \emph{spatially regularized} so that its pattern is interpretable as attribution rather than serving robustness alone.
 
 \paragraph{Contributions.} This paper makes three contributions.
 \begin{itemize}
   \setlength{\itemsep}{2pt}
-  \item \textbf{An in-model spatial attribution method with a regularization character.} The TV-Mask is a learnable input gate whose values double as a spatial importance map. It is distinguished from prior masked-attribution work on four precise axes: it is \emph{global} (one mask shared across the data, not per-image), \emph{in-model} (trained jointly with the predictor, not fitted post hoc to a frozen one), \emph{spatial-statistical} (regularized by a total-variation / fused-lasso prior, with a population bottleneck target, Section~\ref{sec:theory}), and \emph{empirically benchmarked} against learned-gate and post-hoc baselines. Because it multiplicatively attenuates inputs it also acts as a structured, learned form of dropout, and we show it preserves---and can slightly improve---predictive accuracy rather than trading it away.
-  \item \textbf{A robust comparison of in-model and post-hoc attribution.} On synthetic data with known ground truth and on reanalysis data, we benchmark the method against both learned in-model gates ($L_0$, stochastic gates, spatial attention) and post-hoc methods (saliency, integrated gradients, gradient SHAP, Grad-CAM), over many seeds and with paired significance tests, and report a faithfulness--accuracy frontier.
-  \item \textbf{Total variation as a modular prior for existing in-model gates.} The smoothness term is not specific to our gate: applied as a drop-in add-on to $L_0$ and stochastic gates it improves \emph{their} faithfulness as well, identifying TV as a general structured-sparsity prior for learned spatial attribution rather than a feature of one architecture.
+  \item \textbf{A structured-sparsity input mask for in-model spatial attribution.} The TV-Mask is a learnable input gate, trained jointly with the predictor, whose values double as a spatial importance map; its sparsity-plus-total-variation penalty is the fused-lasso / Markov-random-field prior of spatial statistics imposed on a learned attribution, with a clean population-bottleneck target and a maximum-a-posteriori reading (Section~\ref{sec:theory}). It is \emph{global} (one mask, not per-image) and \emph{in-model} (not post-hoc), distinguishing it from perturbation-mask explanations.
+  \item \textbf{Faithfulness matching the state of the art, without sacrificing accuracy.} Benchmarked against learned in-model gates ($L_0$, stochastic gates, spatial attention) and post-hoc methods (saliency, integrated gradients, gradient SHAP, Grad-CAM) over many seeds with paired significance tests, the TV-Mask is \emph{as faithful as the strongest baseline} on synthetic ground truth and the \emph{most} faithful on reanalysis data---while \emph{preserving} predictive accuracy, which the sparsity-only gates forfeit when they localize.
+  \item \textbf{Tiling for efficient, multi-scale attribution.} Sharing one mask value per $K\times K$ tile cuts the mask parameter count and total-variation cost by $K^2$ at no loss of faithfulness---coarser tiles can even be \emph{cleaner}---a practical knob that keeps the method cheap as field resolution grows; we report compute times throughout.
 \end{itemize}
 
 \subsection{Finding important inputs, and the risk of assuming linearity}
@@ -147,15 +147,7 @@ Training proceeds by minimizing a composite loss function that balances predicti
 All penalties are normalized by the number of locations (or edges) so the weights transfer across input resolutions. Two choices deserve comment. First, the edge term uses the \emph{\( \ell_1 \)} norm of differences: this is the genuine total-variation / fused-lasso penalty, which preserves edges and favours region-shaped masks. Replacing it with squared differences \( \sum_{(i,j)} (m_i-m_j)^2 \) would instead be \emph{quadratic graph (Laplacian / Tikhonov) smoothing}, which blurs region boundaries; we therefore reserve the name ``total variation'' for the \( \ell_1 \) form and do not use the quadratic edge penalty. Second, for the sparsity term we use a squared (\( \ell_2 \)) penalty, which we found optimizes more stably in joint training than \( \ell_1 \); pairing an \( \ell_1 \) sparsity term with the \( \ell_1 \) edge term would recover the fused lasso exactly, and the prior interpretation below is unchanged in either case.
 
 \paragraph{A structured-sparsity prior.}
-The two penalties in \eqref{eq:loss1} together impose a \emph{structured-sparsity} prior on the mask: the sparsity term limits the number of active locations, while the total-variation term couples neighbouring locations so that active regions are spatially contiguous rather than scattered. This is precisely the prior underlying the fused lasso \citep{Tibshirani2005FusedLasso} and total-variation denoising \citep{ROF1992}, and is equivalent to a maximum-a-posteriori estimate under a Laplacian Markov-random-field smoothness prior combined with a sparsity-inducing marginal---a combination long used for spatial regularization in statistics. What is new here is the \emph{target} of the prior: rather than regularizing regression coefficients or a post-hoc per-image perturbation mask \citep{Fong2017MeaningfulPerturbation,Dabkowski2017RealTime}, or a per-token attention transform \citep{Martins2020TVMax}, we regularize a single, globally-learned, in-model attribution gate that is trained jointly with the predictor. In Section~\ref{sec:sim} we show on ground-truth data that the smoothness term measurably improves attribution faithfulness, and that this benefit is not specific to our gate but transfers to other learned gates ($L_0$, STG) as a modular add-on.
-
-\paragraph{A modular smoothness term for any gate.}
-Because total variation is defined on any spatial map, the TV penalty is not tied to our sigmoid mask: it can be attached to \emph{any} in-model gate. Let a gate produce an expected spatial map $m_g\in[0,1]^{H\times W}$---for the $L_0$/hard-concrete gate this is the location-wise gate-open probability, and for the stochastic gate (STG) the location-wise mean $\mu$. We simply add
-\[
-\lambda_{\text{TV}}\cdot\mathrm{TV}(m_g),\qquad
-\mathrm{TV}(m_g)=\frac{1}{|\mathcal N|}\sum_{(i,j)\in\mathcal N}\lvert m_{g,i}-m_{g,j}\rvert,
-\]
-to that gate's existing training objective, leaving its own sparsity mechanism unchanged and only coupling neighbouring locations. The result is a ``$+\,$TV'' variant of each gate that we compare against its sparsity-only counterpart in Section~\ref{sec:sim}; Table~\ref{tab:lambda} lists the sparsity settings swept for each.
+The two penalties in \eqref{eq:loss1} together impose a \emph{structured-sparsity} prior on the mask: the sparsity term limits the number of active locations, while the total-variation term couples neighbouring locations so that active regions are spatially contiguous rather than scattered. This is precisely the prior underlying the fused lasso \citep{Tibshirani2005FusedLasso} and total-variation denoising \citep{ROF1992}, and is equivalent to a maximum-a-posteriori estimate under a Laplacian Markov-random-field smoothness prior combined with a sparsity-inducing marginal---a combination long used for spatial regularization in statistics. What is new here is the \emph{target} of the prior: rather than regularizing regression coefficients or a post-hoc per-image perturbation mask \citep{Fong2017MeaningfulPerturbation,Dabkowski2017RealTime}, or a per-token attention transform \citep{Martins2020TVMax}, we regularize a single, globally-learned, in-model attribution gate that is trained jointly with the predictor. In Section~\ref{sec:sim} we show on ground-truth data that this smoothness term lifts attribution faithfulness to the level of the strongest learned gates while preserving predictive accuracy. (The same term can be attached as a modular add-on to other in-model gates, such as $L_0$ and stochastic gates; we report that secondary result in Appendix~\ref{supp:modular}.)
 
 \subsection{Choice and interpretation of the penalty weights}\label{sec:methods-lambda}
 We do not claim that theory determines $\lambda_{\mathrm{sp}}$ and $\lambda_{\mathrm{TV}}$ for a
@@ -220,25 +212,24 @@ Specifically, the gradient of the loss with respect to each importance score \( 
 \]
 where \( \sigma'(z) = \sigma(z)(1 - \sigma(z)) \) is the derivative of the sigmoid function. This enables efficient gradient-based optimization without the need for numerical differentiation or reinforcement-style gradient estimators.
 
-\subsection{Computational Considerations}
+\subsection{Computational considerations and tiling}
+The learnable mask adds training cost that scales with the spatial \emph{resolution}, not the number
+of examples: it carries one parameter per location, and the total-variation penalty---finite
+differences over adjacent cells---is evaluated and backpropagated every iteration, so for a
+high-resolution field both the mask's parameter count and the TV cost grow with the number of pixels.
 
-The addition of a learnable input mask introduces extra computational cost during training, with the extent of this overhead depending strongly on the spatial resolution of the input rather than the number of training examples. The gating mechanism requires learning a set of latent importance scores \( \{ z_k^{(m)} \} \), which are passed through a temperature-controlled sigmoid and applied elementwise to the input. Although this adds negligible memory or compute for small spatial domains, the cost becomes more pronounced as the spatial resolution increases.
-
-In particular, the total variation penalty—which computes finite differences between adjacent spatial elements—scales with the number of spatial locations and must be evaluated and backpropagated at every iteration. While this operation is vectorizable and parallelizable, it becomes a computational bottleneck for high-resolution grids (e.g., \(64 \times 64\) or larger). In contrast, increasing the number of training samples (batch size or dataset size) has minimal impact on this cost, as the masking operation is applied independently across batches.
-
-To address this scalability issue, we also consider a tiled version of the mask. The input domain is divided into \( K \) non-overlapping tiles (e.g., \(10 \times 10\)), and each tile \( k \in \{1, \dots, K\} \) is assigned a learnable importance score \( z_k^{(m)} \). These scores are transformed into mask values via a temperature-controlled sigmoid:
-\(
-m_{G_k} = \sigma\left( z_k^{(m)}/\tau \right),
-\)
-and the masked input is constructed by broadcasting the tile-level gate to all pixels in the tile:
-\(
-\tilde{x}_{i,j} = m_{G_k} \cdot x_{i,j},
-\)
-where \( G_k \) denotes the tile index to which location \( (i, j) \) belongs.
-
-This tiling strategy dramatically reduces the number of learned mask parameters—from one per pixel to one per tile—and eliminates the need to compute fine-grained total variation penalties. As a result, training time and memory usage are significantly reduced for high-resolution spatial data. Although this approach produces coarser attribution maps, the loss in granularity can be offset by improved semantic clarity: in many real-world forecasting settings, highlighting important regions (e.g., ocean basins, pressure zones) may be more interpretable and actionable than identifying individual pixels.
-
-Despite the increased training cost, our approach remains far more efficient than perturbation-based attribution techniques such as SHAP or occlusion, which require repeated forward passes for each input. Once trained, both the per-pixel and tiled mask variants incur negligible overhead at inference time, producing predictions and saliency maps in a single forward pass.
+The tiled mask of Section~\ref{sec:methods} addresses this directly. Sharing one score per
+$K\times K$ block reduces the mask parameter count and the TV computation by a factor of $K^2$ (a
+pixel mask on a $720\times1440$ field carries $\sim\!10^6$ parameters; a $4\times4$ tiling,
+$\sim\!65$k). It also coarsens the attribution, which is often an advantage for environmental fields,
+where a coherent region---an ocean basin, a circulation lobe---is more interpretable and more stable
+than individual pixels; indeed the coarse tiled mask is frequently \emph{more} faithful, not less
+(Sections~\ref{sec:sim} and~\ref{sec:precip}). At the field sizes in our experiments the masking
+overhead is small relative to the CNN, so tiling's wall-clock benefit is modest; its decisive
+advantage is the $K^2$ reduction in parameters and TV cost, which dominates as resolution grows---we
+report timings in both the simulation and application. Either way, the method is far cheaper than
+perturbation attributions such as occlusion or kernel SHAP, which require many forward passes per
+explanation, and at inference both pixel and tiled masks cost a single forward pass.
 
 
 \section{What the Mask Estimates, and Why}\label{sec:theory}
@@ -379,7 +370,7 @@ Finally, we situate the method against the axioms that motivate gradient- and ga
 attributions \citep{Sundararajan2017IG,Lundberg2017SHAP}, without claiming to satisfy them.
 \emph{Sensitivity:} if masking a region changes predictive risk, the optimal mask cannot ignore it
 unless the sparsity/TV cost dominates---a sensitivity property inherited from the deletion objective,
-modulated by the prior. \emph{Implementation invariance:} our mask is \emph{not}
+modulated by the prior. \emph{Implementation invariance:} the TV-Mask is \emph{not}
 implementation-invariant, since it is trained jointly with a particular architecture, so two networks
 computing the same function may yield different masks; this is a genuine limitation of any in-model
 method, stated rather than hidden. \emph{Completeness / local accuracy:} not applicable, because the
@@ -390,11 +381,11 @@ and so makes no completeness claim.
 
 Because faithfulness cannot be measured directly on real data, we evaluate it on synthetic
 data with a known predictive structure, following the now-standard practice of benchmarking
-explanations against ground truth in the geosciences \citep{Mamalakis2022Fidelity}. We ask three
-questions: (i) does the total-variation penalty improve the faithfulness of a learned mask;
-(ii) is any such benefit specific to our gate, or does it transfer to other in-model gates; and
-(iii) how does our mask compare to both post-hoc and learned-gate baselines on faithfulness
-\emph{and} predictive performance.
+explanations against ground truth in the geosciences \citep{Mamalakis2022Fidelity}. We ask two
+questions: (i) how does the TV-Mask compare to both post-hoc and learned-gate baselines on
+attribution faithfulness \emph{and} predictive performance; and (ii) how do its two penalty weights
+shape the resulting mask. (That the total-variation term can also be added, modularly, to other
+in-model gates is a secondary point, deferred to Appendix~\ref{supp:modular}.)
 
 \subsection{Data and metrics}
 Each image is $24\times48$ with i.i.d.\ Gaussian background noise
@@ -415,145 +406,86 @@ gradients \citep{Sundararajan2017IG}, Grad-CAM \citep{Selvaraju2017GradCAM}, and
 SHAP \citep{Lundberg2017SHAP}, all via Captum \citep{Kokhlikyan2020Captum}. \emph{Learned
 in-model gates} are trained jointly with the predictor: an $L_0$ hard-concrete gate
 \citep{Louizos2018L0}, a stochastic gate (STG) \citep{Yamada2020STG}, and a CBAM-style spatial
-attention gate \citep{Woo2018CBAM}. Our \emph{learned input mask} is the temperature-annealed sigmoid gate of
-Section~\ref{sec:methods}; we report it without the TV term (the \textbf{Mask}) and with it (the
-\textbf{TV-Mask})---the within-method ablation that isolates the smoothness prior. All results are
-averaged over 15 random seeds; comparisons use the paired Wilcoxon signed-rank test.
+attention gate \citep{Woo2018CBAM}. The \emph{learned input mask} is the temperature-annealed sigmoid
+gate of Section~\ref{sec:methods}, reported both without the TV term (the \textbf{Mask}) and with it
+at the tuned penalty (the \textbf{TV-Mask})---a within-method ablation that isolates the smoothness
+prior. All results are averaged over 15 random seeds; comparisons use the paired Wilcoxon signed-rank
+test, and we also report per-method training time.
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.6\textwidth]{sim1_tv_sidebyside.png}
-  \caption{Effect of the total-variation prior on each in-model gate. Each row is one gate; the left
-    column is the importance map learned with the sparsity penalty alone, the right column with the
-    total-variation prior added (maps averaged over seeds; signal regions outlined in white,
-    distractors red dashed). Without TV the attributions are speckled and leak onto the background;
-    the TV prior fills each gate's map into the contiguous true regions while continuing to suppress
-    the distractors.}
-  \label{fig:sim-tv}
-\end{figure}
+\subsection{The TV-Mask matches the best gates' faithfulness while keeping accuracy}
+Table~\ref{tab:sim} reports faithfulness, predictive performance, and training time. The TV-Mask
+recovers the true signal as well as the most localized methods---signal
+IoU $0.839$, statistically indistinguishable from the $L_0$ ($0.838$, paired Wilcoxon $p=0.58$) and
+stochastic ($0.841$, $p=0.18$) gates---and, like them, places essentially no mass on the distractors
+(IoU $\le0.005$). The post-hoc gradient methods are weaker on both counts: integrated gradients and
+gradient SHAP reach signal IoU $\approx0.79$ but leak onto the distractors (IoU $0.14$), while
+saliency and Grad-CAM are weaker still.
 
-\subsection{Total variation improves faithfulness}
-Table~\ref{tab:sim} and Figure~\ref{fig:sim-bar} report faithfulness and predictive performance.
-Removing the TV term (the Mask) reduces signal IoU from $0.747$ for the TV-Mask to $0.453$ (paired
-Wilcoxon $p=10^{-4}$): without spatial coupling the mask selects a sparse, incomplete subset of the
-signal, whereas the TV term fills in the contiguous predictive region (Figure~\ref{fig:sim-tv}).
-Every learned gate suppresses the distractors strongly (IoU $\le 0.01$), while post-hoc gradient
-maps leak substantially onto them (IoU $0.15$--$0.22$).
+The decisive difference is \emph{predictive accuracy}. The $L_0$ and STG gates attain their
+localization only through hard sparsification that degrades the predictor, dropping F1 to $0.43$ and
+$0.30$---at or below the ungated baseline. The TV-Mask instead keeps F1 at $0.576$, significantly
+higher than either gate (paired Wilcoxon $p=0.003$ and $p=10^{-4}$), because the soft, smooth mask
+attenuates rather than deletes inputs. Within the method, the total-variation term is what supplies
+the localization: removing it (the Mask) drops signal IoU from $0.839$ to $0.713$ ($p=0.001$) while
+leaving F1 essentially unchanged. The TV-Mask therefore occupies the corner the alternatives cannot
+reach: faithful attribution \emph{and} preserved accuracy. All in-model methods train in
+$\approx12$\,s here and the post-hoc maps add under $2$\,s to a shared predictor fit, so none is
+costly at this scale.
 
 \begin{table}[htbp]
 \centering
-\caption{Attribution faithfulness and predictive performance on the structured-signal simulation
-  (mean over 15 seeds). Signal IoU: higher is better; distractor IoU: lower is better. The last
-  column is the paired Wilcoxon $p$-value for signal IoU against the TV-Mask.}
+\caption{Attribution faithfulness, predictive performance, and training time on the structured-signal
+  simulation (mean over 15 seeds). Signal IoU: higher is better; distractor IoU: lower is better; F1
+  is predictive. The TV-Mask \emph{matches} the $L_0$/STG gates on signal IoU (paired Wilcoxon
+  $p=0.58$ and $0.18$) while its F1 is \emph{significantly higher} ($p=0.003$ and $10^{-4}$). Time is
+  the wall-clock to obtain the attribution: joint gate$+$predictor training for the in-model methods,
+  or attribution computation for the post-hoc methods (atop a shared ungated fit).}
 \label{tab:sim}
 \begin{tabular}{lccccc}
 \toprule
-\textbf{Method} & \textbf{Signal IoU} & \textbf{Distr.\ IoU} & \textbf{Acc} & \textbf{F1} & \textbf{$p$ vs TV-Mask} \\
+\textbf{Method} & \textbf{Signal IoU} & \textbf{Distr.\ IoU} & \textbf{Acc} & \textbf{F1} & \textbf{Time (s)} \\
 \midrule
-Saliency             & 0.454 & 0.215 & 0.673 & 0.539 & $10^{-4}$ \\
-Integrated gradients & 0.786 & 0.146 & 0.673 & 0.539 & 0.17 \\
-Grad-CAM             & 0.669 & 0.210 & 0.673 & 0.539 & 0.009 \\
-Gradient SHAP        & 0.785 & 0.146 & 0.673 & 0.539 & 0.14 \\
-$L_0$ gate           & 0.836 & 0.002 & 0.626 & 0.419 & 0.002 \\
-STG gate             & 0.840 & 0.003 & 0.579 & 0.276 & 0.002 \\
-Spatial attention    & 0.610 & 0.199 & 0.675 & 0.547 & 0.003 \\
-Mask (sparsity only) & 0.453 & 0.000 & 0.723 & 0.631 & $10^{-4}$ \\
-\textbf{TV-Mask}     & 0.747 & 0.000 & 0.716 & 0.620 & --- \\
+Saliency             & 0.439 & 0.218 & 0.673 & 0.543 & $<0.1$ \\
+Integrated gradients & 0.791 & 0.143 & 0.673 & 0.543 & 1.6 \\
+Grad-CAM             & 0.670 & 0.209 & 0.673 & 0.543 & $<0.1$ \\
+Gradient SHAP        & 0.789 & 0.144 & 0.673 & 0.543 & 0.3 \\
+Spatial attention    & 0.605 & 0.214 & 0.660 & 0.501 & 17.8 \\
+$L_0$ gate           & 0.838 & 0.001 & 0.635 & 0.433 & 12.2 \\
+STG gate             & 0.841 & 0.005 & 0.587 & 0.297 & 12.1 \\
+Mask (sparsity only) & 0.713 & 0.000 & 0.711 & 0.613 & 12.1 \\
+\textbf{TV-Mask}     & \textbf{0.839} & \textbf{0.000} & 0.693 & \textbf{0.576} & 12.2 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.85\textwidth]{sim1_faithfulness.png}
-  \caption{Signal- and distractor-region IoU per method (mean $\pm$ SD over 15 seeds). Learned
-    gates suppress distractors; the TV term lifts the mask's signal overlap (Mask $\to$ TV-Mask)
-    without inflating distractor overlap.}
-  \label{fig:sim-bar}
-\end{figure}
 
-\subsection{The smoothness prior transfers across gates}
-
-\begin{table}[htbp]
-\centering
-\caption{The four sparsity settings behind the marker sizes in the faithfulness--accuracy frontier
-  (Figure~\ref{fig:sim-frontier}). Marker size increases with the \emph{sparsity} weight $\lambda$
-  (the $\ell_2$ term in \eqref{eq:loss1} for the TV-Mask; each gate's own sparsity penalty for
-  $L_0$/STG); each gate is swept over its own natural range, and $L_0$ and STG share a grid. In that
-  figure only the sparsity weight varies; the TV weight is fixed at $\lambda_{\mathrm{TV}}{=}0.05$.}
-\label{tab:lambda}
-\begin{tabular}{ccc}
-\toprule
-\textbf{Marker size (sparsity level)} & \textbf{TV-Mask $\lambda$} & \textbf{$L_0$ / STG $\lambda$} \\
-\midrule
-1 (smallest) & 0.02 & 0.25 \\
-2            & 0.05 & 0.5  \\
-3            & 0.10 & 1.0  \\
-4 (largest)  & 0.30 & 4.0  \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Because total variation regularizes any differentiable spatial map, it can be added to \emph{any}
-in-model gate. To map how the two penalties interact on ground truth---where, unlike the WeatherBench
-task, the masks genuinely binarize---we swept the full $\lambda_{\mathrm{sp}}\times\lambda_{\mathrm{TV}}$
-grid for our gate and for the $L_0$ and STG gates, scoring signal IoU against the true regions over
-eight seeds (Figure~\ref{fig:sim-grid}). Three things are clear. First, \emph{TV improves every gate}
-and all three reach the same IoU ceiling ($\approx0.84$) when adequately regularized: the smoothness
-prior is a general, modular improvement to learned spatial attribution, not a quirk of our gate.
-Second, \emph{the gates differ in which penalty does the work.} Our sigmoid mask localizes poorly
-under sparsity alone (signal IoU $0.15$--$0.61$ at $\lambda_{\mathrm{TV}}{=}0$) and relies on TV to
-fill the contiguous region---TV is its dominant lever ($0.43\!\to\!0.71$ at $\lambda_{\mathrm{sp}}{=}0.1$
-as $\lambda_{\mathrm{TV}}$ rises to $0.05$; paired Wilcoxon $p=0.008$). The $L_0$ and STG gates
-instead localize through their own hard sparsity (IoU $\approx0.84$ across most of the grid) and need
-TV only where that sparsity is weak: in the $\lambda_{\mathrm{sp}}{=}0$ row TV rescues them
-(STG $0.26\!\to\!0.78$, $p=0.008$), while at strong sparsity it adds little ($+0.05$, $p=0.04$).
-Third, \emph{TV's benefit is largest exactly where a gate's native localization is weakest} and
-vanishes at the ceiling---the same off-ceiling pattern for all three mechanisms. The smoothness prior
-thus supplies, for our gate, the localization that hard stochastic gates obtain from sparsity. The
-crucial difference is visible in the predictive-F1 panels (Figure~\ref{fig:sim-grid}, bottom row):
-where $L_0$ and STG reach high IoU they have done so by sacrificing prediction---STG's F1 collapses to
-near zero at strong sparsity, and $L_0$'s falls steadily---whereas the TV-Mask holds F1 $\approx0.57$
-across the \emph{entire} grid. Our gate therefore reaches the faithfulness ceiling \emph{without} the
-predictive collapse that hard sparsification imposes on $L_0$/STG; the next section traces the same
-trade-off as an explicit frontier.
+\subsection{How the penalty weights shape the mask}
+On ground truth---where, unlike the WeatherBench task (Section~\ref{sec:precip-lambda}), the masks
+genuinely binarize---we can read directly how the two penalties shape the TV-Mask. Sweeping the full
+$\lambda_{\mathrm{sp}}\times\lambda_{\mathrm{TV}}$ grid and scoring signal IoU against the true regions
+(Figure~\ref{fig:sim-grid}, left) shows the smoothness weight to be the dominant lever: under sparsity
+alone the mask localizes poorly (signal IoU $0.15$--$0.61$ at $\lambda_{\mathrm{TV}}{=}0$), and adding
+TV fills the contiguous region, lifting IoU to the $\approx0.84$ ceiling ($0.15\!\to\!0.78$ at
+$\lambda_{\mathrm{sp}}{=}0$ as $\lambda_{\mathrm{TV}}$ rises to $0.2$; paired Wilcoxon $p=0.008$). This
+is the area-plus-perimeter behaviour anticipated in Section~\ref{sec:methods-lambda}:
+$\lambda_{\mathrm{sp}}$ prices the active area and $\lambda_{\mathrm{TV}}$ prices boundary length, so
+raising $\lambda_{\mathrm{TV}}$ trades a fragmented support for a single contiguous region. Crucially,
+the predictive F1 (Figure~\ref{fig:sim-grid}, right) stays flat at $\approx0.57$ across the
+\emph{entire} grid: the TV-Mask reaches the faithfulness ceiling at no predictive cost. The same sweep
+applied as a modular add-on to the $L_0$ and stochastic gates---which reach the same ceiling instead
+through their own hard sparsity, but at the expense of F1---is reported in
+Appendix~\ref{supp:modular}.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{sim_lambda_grid.png}
-  \caption{Faithfulness (top, signal IoU) and accuracy (bottom, predictive F1) over the
-    sparsity$\,\times\,$TV penalty grid (mean over 8 seeds), for our TV-Mask and the $L_0$/STG gates
-    on the known-ground-truth simulation. \emph{Top:} all three reach the same $\approx0.84$ IoU
-    ceiling when regularized, but our gate depends on $\lambda_{\mathrm{TV}}$ to get there (it
-    localizes poorly without it) while $L_0$/STG localize through their own sparsity. \emph{Bottom:}
-    where $L_0$/STG localize (high $\lambda_{\mathrm{sp}}$) their F1 collapses (STG to $\approx0$),
-    whereas the TV-Mask keeps F1 $\approx0.57$ everywhere---faithful attribution at no predictive
-    cost.}
+  \includegraphics[width=\textwidth]{sim_lambda_grid_tvmask.png}
+  \caption{The TV-Mask over the sparsity$\,\times\,$TV penalty grid on the known-ground-truth
+    simulation (mean over 8 seeds). \emph{Left:} signal IoU rises to the $\approx0.84$ ceiling as the
+    TV weight $\lambda_{\mathrm{TV}}$ increases---the mask localizes poorly under sparsity alone.
+    \emph{Right:} predictive F1 stays flat at $\approx0.57$ everywhere, so faithfulness is gained at no
+    accuracy cost. As in Section~\ref{sec:methods-lambda}, $\lambda_{\mathrm{sp}}$ prices active area
+    and $\lambda_{\mathrm{TV}}$ prices boundary length.}
   \label{fig:sim-grid}
-\end{figure}
-
-\subsection{A faithfulness--accuracy frontier}
-Sweeping the sparsity weight also traces out a frontier between localization and prediction
-(Figure~\ref{fig:sim-frontier}). The sparsity-only gates ($L_0$, STG) reach the highest signal
-IoU ($\approx 0.84$), but only at low predictive performance: their best attainable F1 is
-$\approx 0.46$--$0.48$, at or below the ungated baseline, because hard sparsification discards
-information the predictor needs. The TV-Mask instead reaches F1 $\approx 0.63$---
-significantly higher than either gate (paired Wilcoxon $p=0.002$) and above the ungated
-baseline---while still attaining signal IoU up to $0.80$ (a small but significant deficit of
-$0.045$ relative to the sparsity-only ceiling, $p=0.043$). For an attribution mechanism this is
-the more useful operating point: a faithful explanation that does not require degrading the model
-it explains. The soft, smooth mask attenuates rather than deletes inputs, which both preserves
-predictive signal and---through the TV prior---keeps the attribution spatially coherent.
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.75\textwidth]{sim1_frontier.png}
-  \caption{Faithfulness--accuracy frontier as the sparsity weight is varied (TV on). Marker size
-    encodes the four sparsity settings (Table~\ref{tab:lambda}; larger marker = sparser mask), and
-    each gate is swept over its own $\lambda$ range. Sparsity-only gates occupy the high-IoU, low-F1
-    region; the TV-Mask occupies the high-F1 region they cannot reach, at strong signal IoU and zero
-    distractor overlap.}
-  \label{fig:sim-frontier}
 \end{figure}
 
 \subsection{Limitation: capture by spurious shortcuts}\label{sec:sim-limitation}
@@ -561,7 +493,7 @@ The sparsity penalty rewards concentrating mask mass on the \emph{cheapest} pred
 When a non-causal feature is cheaply predictive---for instance a single region whose sign is
 correlated with the label---the mask can be drawn onto it in preference to a more distributed
 causal signal. In a variant in which a spurious region encoded a noisily-flipped copy of the
-label, our mask concentrated on the spurious region (signal IoU $0.06$) while post-hoc integrated
+label, the TV-Mask concentrated on the spurious region (signal IoU $0.06$) while post-hoc integrated
 gradients still recovered the causal regions (IoU $0.71$). We therefore do \emph{not} claim
 robustness to spurious correlation; characterizing when sparsity-driven masking resists versus is
 captured by shortcut features is important future work.
@@ -769,10 +701,17 @@ Random ranking              & 0.663 & 0.654 \\
   \label{fig:precip-del}
 \end{figure}
 
-Finally, the cost of the TV penalty scales with the number of mask parameters, so tiling is also
-the practical efficiency knob: it reduces the mask parameter count by a factor of $K^2$ and---as
-the monotone agreement column shows---simultaneously yields cleaner attribution, an unusually
-favourable trade in which the cheaper estimator is also the more faithful one.
+Finally, tiling is the practical efficiency knob. On this $64\times32$ field every in-model method
+costs essentially one CNN training---the pixel, $2\times2$, and $4\times4$ TV-Masks all train in
+$\approx250$\,s, as do the $L_0$ ($265$\,s) and stochastic ($232$\,s) gates, while the four post-hoc
+maps add $7$\,s to a $162$\,s ungated fit---so here tiling buys little wall-clock. Its value is the
+$K^2$ reduction in mask parameters and total-variation cost, which is what keeps the method tractable
+as resolution grows: in an isolated benchmark the per-iteration mask cost is flat in the tile count
+but grows with the pixel count, so a pixel mask is already $\approx2.5\times$ slower than a $4\times4$
+one at $256\times256$ and carries $K^2$ times as many parameters (e.g.\ $2.6\times10^5$ versus
+$4\times10^3$ at $512\times512$ for $K{=}8$). Tiling thus trades nothing on this task---the coarse
+mask is in fact the \emph{most} faithful (Table~\ref{tab:precip})---while remaining the only variant
+that scales to operational $0.25^\circ$ fields.
 
 \subsection{Sensitivity to the penalty weights}\label{sec:precip-lambda}
 We sweep $\lambda_{\mathrm{sp}}\in\{0,10^{-3},10^{-2},10^{-1}\}$ and
@@ -818,15 +757,15 @@ corner.
 \end{figure}
 
 \section{Discussion}\label{sec-discussion}
-Our results support two claims and expose two honest limits. On the positive side, the controlled
-simulation shows that a total-variation smoothness prior \emph{measurably and significantly
-improves the faithfulness} of learned in-model attribution, and does so not only for our sigmoid
-mask but, applied as a modular term, for $L_0$ and stochastic-gate baselines as well---total
-variation behaves as a general-purpose structured-sparsity prior for spatial attribution. Second,
-among learned gates the TV-Mask occupies a favourable point on the
-faithfulness--accuracy frontier: it delivers faithful, spatially coherent attribution while
-preserving (indeed slightly improving) predictive performance, whereas sparsity-only gates buy
-sharper localization only by degrading the predictor they are meant to explain.
+Our results support one central claim and expose two honest limits. On the positive side, across a
+controlled simulation with known ground truth and a nonlinear reanalysis application, the TV-Mask
+delivers attribution \emph{as faithful as the strongest learned gates}---matching their
+signal-overlap on synthetic data and exceeding every baseline on reanalysis---while occupying the
+favourable corner of the faithfulness--accuracy frontier: it preserves (indeed slightly improves)
+predictive performance, whereas the sparsity-only gates buy comparable localization only by degrading
+the predictor they are meant to explain. The structured-sparsity prior of the fused lasso, imposed on
+a learned in-model mask, is what buys this combination. (The same smoothness term can be added
+modularly to other in-model gates; Appendix~\ref{supp:modular}.)
 
 Two limitations temper these claims. First, the sparsity penalty rewards concentrating mask mass
 on the \emph{cheapest} predictive region; when a non-causal feature is a cheap shortcut, the mask
@@ -843,9 +782,8 @@ the mask is at least data-informed---but the method should not be expected to yi
 on tasks that are essentially linear. On the predictive side,
 precipitation persistence remains a strong baseline, so we present the application as interpretable
 attribution of the circulation--precipitation relationship rather than as a new forecaster.
-Finally, we fixed the TV weight across methods in the modular study rather than tuning it per gate,
-and the correlation reference captures only linearly-detectable structure; each is a candidate for
-refinement.
+Finally, the correlation reference captures only linearly-detectable structure, which can
+understate a nonlinear method's faithfulness; this is a candidate for refinement.
 
 Natural extensions include an uncertainty-aware variant that infers a posterior over the mask
 rather than a point estimate, connecting the structured-sparsity prior used here to the
@@ -856,13 +794,13 @@ temporal (three-dimensional) gate for spatiotemporal rather than purely spatial 
 We studied total-variation--regularized input masking as a route to faithful spatial attribution
 under spatial dependence. Framing the mask penalty as a structured-sparsity prior---linking total
 variation, the fused lasso, and Markov-random-field smoothness to a jointly-trained attribution
-gate---we showed on synthetic ground truth that the smoothness term significantly improves
-attribution faithfulness across learned gating mechanisms, and that our mask trades a negligible
-amount of localization for a large gain in predictive fidelity relative to sparsity-only gates.
-Applied to precipitation forecasting on reanalysis data---a genuinely nonlinear regime---the
-learned mask preserves predictive skill, aligns with a statistical reference significantly better
-than every learned-gate and post-hoc baseline, and is confirmed faithful by deletion/insertion
-tests, with coarser tiles both cheaper and sharper. We hope the structured-sparsity perspective
+gate---we showed on synthetic ground truth that the TV-Mask recovers the true region as faithfully
+as the strongest learned gates while \emph{preserving} predictive accuracy, where the sparsity-only
+gates reach the same localization only by collapsing the predictor. Applied to precipitation
+forecasting on reanalysis data---a genuinely nonlinear regime---the TV-Mask preserves predictive
+skill, aligns with a statistical reference significantly better than every learned-gate and post-hoc
+baseline, and is confirmed faithful by deletion/insertion tests, with a coarse tiled variant
+matching it at a fraction of the parameters. We hope the structured-sparsity perspective
 on learned attribution proves useful for interpretable modeling of high-dimensional environmental
 fields.
 
@@ -883,16 +821,63 @@ Code and data available at: \url{https://github.com/drbob-richardson/cnn_sst}.
 \end{center}
 
 \begin{description}
-  \item[Code repository:] Full implementation, training scripts, and experiment configs (GitHub ZIP).
+  \item[Code repository:] Full implementation, training scripts, and experiment configs.
   \item[Dataset files:] Preprocessed versions of the datasets used in Section~\ref{sec:sim}.
-  \item[Additional figures:] Ablation and sensitivity analysis figures not in the main paper.
 \end{description}
+
+\appendix
+
+\section{Modular total variation for other in-model gates}\label{supp:modular}
+Total variation is defined on any spatial map, so the smoothness penalty is not tied to the sigmoid
+TV-Mask: it can be attached to \emph{any} in-model gate. Let a gate produce an expected spatial map
+$m_g\in[0,1]^{H\times W}$---the location-wise gate-open probability for the $L_0$/hard-concrete gate,
+the location-wise mean $\mu$ for the stochastic gate (STG). Adding
+$\lambda_{\mathrm{TV}}\,\mathrm{TV}(m_g)$, with
+$\mathrm{TV}(m_g)=|\mathcal N|^{-1}\sum_{(i,j)\in\mathcal N}\lvert m_{g,i}-m_{g,j}\rvert$, to that
+gate's objective---leaving its own sparsity mechanism unchanged---yields a ``$+$\,TV'' variant.
+
+Sweeping the full $\lambda_{\mathrm{sp}}\times\lambda_{\mathrm{TV}}$ grid for the TV-Mask and for the
+$L_0$/STG gates on the ground-truth simulation (Figure~\ref{fig:supp-grid}) shows that TV improves all
+three, which reach the same $\approx0.84$ signal-IoU ceiling when adequately regularized. The gates
+differ in \emph{which} penalty does the work: the TV-Mask localizes through TV (it is poor under
+sparsity alone), while the $L_0$/STG gates localize through their own hard sparsity (IoU $\approx0.84$
+across most of the grid) and gain from TV mainly where that sparsity is weak (e.g.\ STG
+$0.26\!\to\!0.78$ in the $\lambda_{\mathrm{sp}}{=}0$ row, paired Wilcoxon $p=0.008$; only $+0.05$,
+$p=0.04$, at strong sparsity). So TV is a general, modular improvement to learned spatial attribution.
+But the predictive-F1 row (Figure~\ref{fig:supp-grid}, bottom) shows the cost the sparsity-only gates
+pay: where they localize, their F1 collapses (STG to $\approx0$ at strong sparsity), whereas the
+TV-Mask holds F1 $\approx0.57$ throughout---the modular counterpart of the headline result in
+Section~\ref{sec:sim}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{sim_lambda_grid.png}
+  \caption{Faithfulness (top, signal IoU) and accuracy (bottom, predictive F1) over the
+    sparsity$\,\times\,$TV penalty grid (mean over 8 seeds) for the TV-Mask and the $L_0$/STG gates.
+    All reach the $\approx0.84$ IoU ceiling---the TV-Mask through TV, the others through their own
+    sparsity---but only the TV-Mask keeps F1 (bottom row).}
+  \label{fig:supp-grid}
+\end{figure}
+
+\section{Additional figures}\label{supp:figures}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{sim1_tv_sidebyside.png}
+  \caption{Effect of the total-variation prior on each in-model gate (supplementing
+    Appendix~\ref{supp:modular}). Each row is one gate; the left column is the importance map learned
+    with the sparsity penalty alone, the right with the total-variation prior added (maps averaged
+    over seeds; signal regions outlined in white, distractors red dashed). Without TV the attributions
+    are speckled and leak onto the background; the TV prior fills each gate's map into the contiguous
+    true regions while continuing to suppress the distractors.}
+  \label{fig:sim-tv}
+\end{figure}
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{wb_precip_lambda_masks.png}
-  \caption{Seed-averaged $4\times4$ masks across the penalty-weight grid (relative importance,
-    per-panel scaled; red box = target region), supplementing Section~\ref{sec:precip-lambda}.
+  \caption{Seed-averaged $4\times4$ masks across the WeatherBench penalty-weight grid (relative
+    importance, per-panel scaled; red box = target region), supplementing Section~\ref{sec:precip-lambda}.
     Increasing $\lambda_{\mathrm{TV}}$ (left to right) collapses a speckled, field-wide pattern into a
     single coherent lobe on the target; the sparsity weight $\lambda_{\mathrm{sp}}$ (top to bottom)
     has little effect except to add zonal banding when large.}

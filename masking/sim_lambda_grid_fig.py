@@ -75,6 +75,35 @@ def combined(fname):
 
 combined("sim_lambda_grid.png")
 
+
+def tvmask_only(fname):
+    """1x2: signal IoU and F1 for the TV-Mask alone over the lam_sp x lam_TV grid (main-text figure)."""
+    method = "ours"; SP = sorted(df[df.method == method].lam_sp.unique())
+    panels = [("iou_true", "Signal IoU (faithfulness)", "viridis", 0.0, 0.85),
+              ("f1", "Predictive F1 (accuracy)", "plasma", 0.0, 0.65)]
+    fig, axes = plt.subplots(1, 2, figsize=(10.5, 4.3))
+    for ax, (metric, ttl, cmap, lo, hi) in zip(axes, panels):
+        M = np.array([[df[(df.method == method) & (df.lam_sp == sp) & (df.lam_tv == tv)][metric].mean()
+                       for tv in TV] for sp in SP])
+        im = ax.imshow(M, cmap=cmap, aspect="auto", origin="lower", vmin=lo, vmax=hi)
+        ax.set_xticks(range(len(TV))); ax.set_xticklabels([f"{t:g}" for t in TV])
+        ax.set_yticks(range(len(SP))); ax.set_yticklabels([f"{s:g}" for s in SP])
+        ax.set_xlabel(r"$\lambda_{\mathrm{TV}}$ (prices perimeter)")
+        ax.set_ylabel(r"$\lambda_{\mathrm{sp}}$ (prices area)")
+        ax.set_title(ttl, fontsize=11)
+        for i in range(len(SP)):
+            for j in range(len(TV)):
+                ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center", fontsize=8,
+                        color="white" if M[i, j] < (lo + hi) / 2 else "black")
+        fig.colorbar(im, ax=ax, fraction=0.046)
+    fig.suptitle("The TV-Mask over the penalty grid (ground truth, mean over 8 seeds): "
+                 "$\\lambda_{\\mathrm{TV}}$ lifts faithfulness to the ceiling; F1 stays flat", fontsize=11)
+    fig.tight_layout(rect=[0, 0, 1, 0.95]); fig.savefig(WRITEUP / fname, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+tvmask_only("sim_lambda_grid_tvmask.png")
+
 # console: TV effect at lowest vs highest lam_sp, per method (the modular interaction)
 print("TV effect on signal IoU (lam_tv 0 -> 0.2), at low vs high lam_sp:")
 for method in ("ours", "l0", "stg"):
