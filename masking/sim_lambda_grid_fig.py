@@ -41,6 +41,40 @@ def heat(metric, fname, title, cmap, lo, hi):
 heat("iou_true", "sim_lambda_grid_signal.png",
      "Signal IoU over the sparsity x TV grid (mean over seeds; higher = more faithful)", "viridis", 0.0, 0.85)
 
+
+def combined(fname):
+    """2x3: signal IoU (top) and predictive F1 (bottom) over the grid, per gate."""
+    rows = [("iou_true", "Signal IoU (faithfulness)", "viridis", 0.0, 0.85),
+            ("f1", "Predictive F1 (accuracy)", "plasma", 0.0, 0.65)]
+    fig, axes = plt.subplots(2, 3, figsize=(13.5, 8.2))
+    for r, (metric, rlabel, cmap, lo, hi) in enumerate(rows):
+        ims = None
+        for c, method in enumerate(("ours", "l0", "stg")):
+            ax = axes[r, c]; SP = sorted(df[df.method == method].lam_sp.unique())
+            M = np.array([[df[(df.method == method) & (df.lam_sp == sp) & (df.lam_tv == tv)][metric].mean()
+                           for tv in TV] for sp in SP])
+            ims = ax.imshow(M, cmap=cmap, aspect="auto", origin="lower", vmin=lo, vmax=hi)
+            ax.set_xticks(range(len(TV))); ax.set_xticklabels([f"{t:g}" for t in TV])
+            ax.set_yticks(range(len(SP))); ax.set_yticklabels([f"{s:g}" for s in SP])
+            if r == 1:
+                ax.set_xlabel(r"$\lambda_{\mathrm{TV}}$ (perimeter)")
+            if c == 0:
+                ax.set_ylabel(rlabel + "\n" + r"$\lambda_{\mathrm{sp}}$ (area)", fontsize=10)
+            if r == 0:
+                ax.set_title(NICE[method], fontsize=12)
+            for i in range(len(SP)):
+                for j in range(len(TV)):
+                    ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center", fontsize=8,
+                            color="white" if M[i, j] < (lo + hi) / 2 else "black")
+        fig.colorbar(ims, ax=axes[r, :].tolist(), fraction=0.025, pad=0.02)
+    fig.suptitle("Faithfulness vs. accuracy across the sparsity$\\times$TV grid (mean over 8 seeds):\n"
+                 "all gates reach the IoU ceiling, but $L_0$/STG lose F1 where they localize; the TV-Mask does not",
+                 fontsize=12)
+    fig.savefig(WRITEUP / fname, dpi=190, bbox_inches="tight"); plt.close(fig)
+
+
+combined("sim_lambda_grid.png")
+
 # console: TV effect at lowest vs highest lam_sp, per method (the modular interaction)
 print("TV effect on signal IoU (lam_tv 0 -> 0.2), at low vs high lam_sp:")
 for method in ("ours", "l0", "stg"):

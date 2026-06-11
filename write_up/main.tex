@@ -508,21 +508,27 @@ as $\lambda_{\mathrm{TV}}$ rises to $0.05$; paired Wilcoxon $p=0.008$). The $L_0
 instead localize through their own hard sparsity (IoU $\approx0.84$ across most of the grid) and need
 TV only where that sparsity is weak: in the $\lambda_{\mathrm{sp}}{=}0$ row TV rescues them
 (STG $0.26\!\to\!0.78$, $p=0.008$), while at strong sparsity it adds little ($+0.05$, $p=0.04$).
-Third, and consequently, \emph{TV's benefit is largest exactly where a gate's native localization is
-weakest} and vanishes at the ceiling---the same off-ceiling pattern for all three mechanisms. The
-smoothness prior thus supplies, for our gate, the localization that hard stochastic gates obtain from
-sparsity; the difference, shown next, is that our gate reaches the ceiling without the hard
-sparsification that costs $L_0$/STG their predictive accuracy.
+Third, \emph{TV's benefit is largest exactly where a gate's native localization is weakest} and
+vanishes at the ceiling---the same off-ceiling pattern for all three mechanisms. The smoothness prior
+thus supplies, for our gate, the localization that hard stochastic gates obtain from sparsity. The
+crucial difference is visible in the predictive-F1 panels (Figure~\ref{fig:sim-grid}, bottom row):
+where $L_0$ and STG reach high IoU they have done so by sacrificing prediction---STG's F1 collapses to
+near zero at strong sparsity, and $L_0$'s falls steadily---whereas the TV-Mask holds F1 $\approx0.57$
+across the \emph{entire} grid. Our gate therefore reaches the faithfulness ceiling \emph{without} the
+predictive collapse that hard sparsification imposes on $L_0$/STG; the next section traces the same
+trade-off as an explicit frontier.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\textwidth]{sim_lambda_grid_signal.png}
-  \caption{Signal IoU over the sparsity$\,\times\,$TV penalty grid (mean over 8 seeds; higher = more
-    faithful), for our TV-Mask and the $L_0$/STG gates on the known-ground-truth simulation. Our gate
-    (left) depends strongly on $\lambda_{\mathrm{TV}}$---it localizes poorly without it---whereas the
-    $L_0$/STG gates (centre, right) localize through their own sparsity and need TV chiefly in the
-    low-$\lambda_{\mathrm{sp}}$ corner. All three reach the same $\approx0.84$ ceiling when
-    regularized.}
+  \includegraphics[width=\textwidth]{sim_lambda_grid.png}
+  \caption{Faithfulness (top, signal IoU) and accuracy (bottom, predictive F1) over the
+    sparsity$\,\times\,$TV penalty grid (mean over 8 seeds), for our TV-Mask and the $L_0$/STG gates
+    on the known-ground-truth simulation. \emph{Top:} all three reach the same $\approx0.84$ IoU
+    ceiling when regularized, but our gate depends on $\lambda_{\mathrm{TV}}$ to get there (it
+    localizes poorly without it) while $L_0$/STG localize through their own sparsity. \emph{Bottom:}
+    where $L_0$/STG localize (high $\lambda_{\mathrm{sp}}$) their F1 collapses (STG to $\approx0$),
+    whereas the TV-Mask keeps F1 $\approx0.57$ everywhere---faithful attribution at no predictive
+    cost.}
   \label{fig:sim-grid}
 \end{figure}
 
