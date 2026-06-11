@@ -476,13 +476,11 @@ Mask (sparsity only) & 0.453 & 0.000 & 0.723 & 0.631 & $10^{-4}$ \\
 
 \begin{table}[htbp]
 \centering
-\caption{The four sparsity settings behind the marker sizes in Figures~\ref{fig:sim-modular}
-  and~\ref{fig:sim-frontier}. Marker size increases with the \emph{sparsity} weight $\lambda$ (the
-  $\ell_2$ term in \eqref{eq:loss1} for the TV-Mask; each gate's own sparsity penalty for $L_0$/STG);
-  each gate is swept over its own natural range, and $L_0$ and STG share a grid. \emph{Only this
-  sparsity weight is varied}: the TV weight is held fixed---toggled between $0$ and
-  $\lambda_{\mathrm{TV}}{=}0.05$ in Figure~\ref{fig:sim-modular}, and fixed at $0.05$ throughout
-  Figure~\ref{fig:sim-frontier}.}
+\caption{The four sparsity settings behind the marker sizes in the faithfulness--accuracy frontier
+  (Figure~\ref{fig:sim-frontier}). Marker size increases with the \emph{sparsity} weight $\lambda$
+  (the $\ell_2$ term in \eqref{eq:loss1} for the TV-Mask; each gate's own sparsity penalty for
+  $L_0$/STG); each gate is swept over its own natural range, and $L_0$ and STG share a grid. In that
+  figure only the sparsity weight varies; the TV weight is fixed at $\lambda_{\mathrm{TV}}{=}0.05$.}
 \label{tab:lambda}
 \begin{tabular}{ccc}
 \toprule
@@ -496,32 +494,36 @@ Mask (sparsity only) & 0.453 & 0.000 & 0.723 & 0.631 & $10^{-4}$ \\
 \end{tabular}
 \end{table}
 
-Because total variation regularizes any differentiable spatial map, it can be added to other
-in-model gates as a modular term. We swept the \emph{sparsity weight}---the coefficient
-$\lambda_{\mathrm{sp}}$ on the sparsity penalty in \eqref{eq:loss1} (for $L_0$/STG, the weight on
-their gate-sparsity term), with larger values forcing fewer active locations---for the $L_0$, STG,
-and our own gate, each with TV off and on, and measured the change in signal IoU
-(Figure~\ref{fig:sim-modular}). Adding TV significantly improves the $L_0$ and STG gates, provided
-they are not already saturated: at moderate sparsity the gain in signal IoU is $+0.07$ for $L_0$
-(paired Wilcoxon $p=0.012$) and $+0.13$ for STG ($p=0.008$); at very high sparsity both gates
-already localize tightly and TV adds little. Strikingly, all three gates collapse onto a common
-curve: the IoU gain from TV is governed by how well the base gate localizes \emph{without} it---
-largest when the base gate is poor, shrinking to zero at the ceiling---and not by which gating
-mechanism is used. The smoothness prior therefore behaves as a general, modular improvement to
-learned spatial attribution rather than a quirk of our particular gate. We fixed the TV weight
-across methods rather than tuning it per gate; a per-method sensitivity analysis is left to the
-supplement.
+Because total variation regularizes any differentiable spatial map, it can be added to \emph{any}
+in-model gate. To map how the two penalties interact on ground truth---where, unlike the WeatherBench
+task, the masks genuinely binarize---we swept the full $\lambda_{\mathrm{sp}}\times\lambda_{\mathrm{TV}}$
+grid for our gate and for the $L_0$ and STG gates, scoring signal IoU against the true regions over
+eight seeds (Figure~\ref{fig:sim-grid}). Three things are clear. First, \emph{TV improves every gate}
+and all three reach the same IoU ceiling ($\approx0.84$) when adequately regularized: the smoothness
+prior is a general, modular improvement to learned spatial attribution, not a quirk of our gate.
+Second, \emph{the gates differ in which penalty does the work.} Our sigmoid mask localizes poorly
+under sparsity alone (signal IoU $0.15$--$0.61$ at $\lambda_{\mathrm{TV}}{=}0$) and relies on TV to
+fill the contiguous region---TV is its dominant lever ($0.43\!\to\!0.71$ at $\lambda_{\mathrm{sp}}{=}0.1$
+as $\lambda_{\mathrm{TV}}$ rises to $0.05$; paired Wilcoxon $p=0.008$). The $L_0$ and STG gates
+instead localize through their own hard sparsity (IoU $\approx0.84$ across most of the grid) and need
+TV only where that sparsity is weak: in the $\lambda_{\mathrm{sp}}{=}0$ row TV rescues them
+(STG $0.26\!\to\!0.78$, $p=0.008$), while at strong sparsity it adds little ($+0.05$, $p=0.04$).
+Third, and consequently, \emph{TV's benefit is largest exactly where a gate's native localization is
+weakest} and vanishes at the ceiling---the same off-ceiling pattern for all three mechanisms. The
+smoothness prior thus supplies, for our gate, the localization that hard stochastic gates obtain from
+sparsity; the difference, shown next, is that our gate reaches the ceiling without the hard
+sparsification that costs $L_0$/STG their predictive accuracy.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\textwidth]{sim1_modular_tv.png}
-  \caption{The total-variation penalty as a modular faithfulness prior. Each point is one gate at
-    one sparsity setting; marker size encodes the four settings (Table~\ref{tab:lambda}), and the
-    vertical axis is the change in signal IoU from adding TV. Every point lies at or above zero
-    (TV never hurts faithfulness), and the three gates ($L_0$, STG, and our Mask) fall on a common
-    curve: the gain is largest where the base gate localizes worst (small $\lambda$, dense mask) and
-    vanishes once it already saturates the IoU ceiling (large $\lambda$).}
-  \label{fig:sim-modular}
+  \includegraphics[width=\textwidth]{sim_lambda_grid_signal.png}
+  \caption{Signal IoU over the sparsity$\,\times\,$TV penalty grid (mean over 8 seeds; higher = more
+    faithful), for our TV-Mask and the $L_0$/STG gates on the known-ground-truth simulation. Our gate
+    (left) depends strongly on $\lambda_{\mathrm{TV}}$---it localizes poorly without it---whereas the
+    $L_0$/STG gates (centre, right) localize through their own sparsity and need TV chiefly in the
+    low-$\lambda_{\mathrm{sp}}$ corner. All three reach the same $\approx0.84$ ceiling when
+    regularized.}
+  \label{fig:sim-grid}
 \end{figure}
 
 \subsection{A faithfulness--accuracy frontier}
