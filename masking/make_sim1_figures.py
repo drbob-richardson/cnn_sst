@@ -38,11 +38,11 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 WRITEUP = REPO_ROOT / "write_up"
 SIGNAL = np.logical_or(region_A, region_B)
 DISTRACT = np.logical_or(region_distractor_1, region_distractor_2)
-PANEL = ["saliency", "integrated_grad", "grad_cam", "gradient_shap",
-         "l0_gate", "stg_gate", "spatial_attn", "ours_TV"]
-NICE = {"saliency": "Saliency", "integrated_grad": "Integrated Grad", "grad_cam": "Grad-CAM",
-        "gradient_shap": "Gradient SHAP", "l0_gate": "L0 gate", "stg_gate": "STG gate",
-        "spatial_attn": "Spatial attn", "ours_TV": "TV-Mask"}
+PANEL = ["saliency", "integrated_grad", "grad_cam", "gradient_shap", "spatial_attn",
+         "l0_gate", "stg_gate", "mask_noTV", "tv_mask"]
+NICE = {"saliency": "Saliency", "integrated_grad": "Integrated grad", "grad_cam": "Grad-CAM",
+        "gradient_shap": "Gradient SHAP", "spatial_attn": "Spatial attn", "l0_gate": "L0 gate",
+        "stg_gate": "STG gate", "mask_noTV": "Mask (no TV)", "tv_mask": "TV-Mask"}
 # Four sparsity settings per gate (each gate on its own natural range), encoded by marker size.
 # Table tab:lambda in the paper decodes size -> lambda. L0 and STG share a grid.
 LAM4 = {"ours": [0.02, 0.05, 0.10, 0.30], "l0": [0.25, 0.5, 1.0, 4.0], "stg": [0.25, 0.5, 1.0, 4.0]}
@@ -61,51 +61,58 @@ def _size_legend(ax, loc="lower right"):
     return leg
 
 
-def collect_maps(epochs=60, n_attr=100, seed=0):
-    np.random.seed(seed); torch.manual_seed(seed)
-    X = simulate_spatial_input(N, H, W, signal_regions)
-    y, _ = generate_labels(X, region_A, region_B)
-    ds = TensorDataset(torch.tensor(X), torch.tensor(y))
-    tr, te = random_split(ds, [int(0.8 * N), N - int(0.8 * N)])
-    tr_loader = DataLoader(tr, batch_size=64, shuffle=True)
-    Xte = torch.stack([te[i][0] for i in range(len(te))]).float()[:n_attr]
-    maps = {"_input": X[int(np.argmax(y))][0]}
-
-    base = train_gated(SmallCNN().to(DEVICE), tr_loader, epochs)
-    for name, kind, ctor in [("saliency", "saliency", Saliency),
-                             ("integrated_grad", "ig", IntegratedGradients),
-                             ("grad_cam", "gradcam", LayerGradCam),
-                             ("gradient_shap", "gshap", GradientShap)]:
-        method = ctor(base, base.conv2) if kind == "gradcam" else ctor(base)
-        maps[name] = posthoc_map(method, Xte, kind)
-    for name, ctor, lam in [("l0_gate", lambda: L0Gate(H, W), 1.0),
-                            ("stg_gate", lambda: STGGate(H, W), 1.0),
-                            ("spatial_attn", lambda: SpatialAttnGate(H, W), 0.0)]:
-        g = ctor().to(DEVICE)
-        train_gated(SmallCNN(g).to(DEVICE), tr_loader, epochs, g, lam, tv_lambda=5e-2)
-        maps[name] = g.importance_map(Xte)
-    g = PixelMaskGate(H, W).to(DEVICE)
-    train_ours(SmallCNN(g).to(DEVICE), g, tr_loader, epochs, lambda_tv=5e-2)
-    maps["ours_TV"] = torch.sigmoid(g.z_main / g.tau).detach().view(H, W).cpu().numpy()
+def collect_maps(epochs=60, n_attr=100, n_seeds=4):
+    """Per-method pixel-weight maps, averaged over seeds for a clean figure. Gates at their natural
+    (no-TV) operating point and the TV-Mask at its tuned penalty, matching the comparison table."""
+    acc, inp = {}, None
+    for seed in range(n_seeds):
+        np.random.seed(seed); torch.manual_seed(seed)
+        X = simulate_spatial_input(N, H, W, signal_regions)
+        y, _ = generate_labels(X, region_A, region_B)
+        ds = TensorDataset(torch.tensor(X), torch.tensor(y))
+        tr, te = random_split(ds, [int(0.8 * N), N - int(0.8 * N)])
+        tr_loader = DataLoader(tr, batch_size=64, shuffle=True)
+        Xte = torch.stack([te[i][0] for i in range(len(te))]).float()[:n_attr]
+        if inp is None:
+            inp = X[int(np.argmax(y))][0]
+        base = train_gated(SmallCNN().to(DEVICE), tr_loader, epochs)
+        for name, kind, ctor in [("saliency", "saliency", Saliency),
+                                 ("integrated_grad", "ig", IntegratedGradients),
+                                 ("grad_cam", "gradcam", LayerGradCam),
+                                 ("gradient_shap", "gshap", GradientShap)]:
+            method = ctor(base, base.conv2) if kind == "gradcam" else ctor(base)
+            acc.setdefault(name, []).append(posthoc_map(method, Xte, kind))
+        for name, ctor, lam in [("l0_gate", lambda: L0Gate(H, W), 1.0),
+                                ("stg_gate", lambda: STGGate(H, W), 1.0),
+                                ("spatial_attn", lambda: SpatialAttnGate(H, W), 0.0)]:
+            g = ctor().to(DEVICE)
+            train_gated(SmallCNN(g).to(DEVICE), tr_loader, epochs, g, lam, tv_lambda=0.0)
+            acc.setdefault(name, []).append(g.importance_map(Xte))
+        for name, tv in [("mask_noTV", 0.0), ("tv_mask", 0.2)]:   # tuned penalty: sp=0.3
+            g = PixelMaskGate(H, W).to(DEVICE)
+            train_ours(SmallCNN(g).to(DEVICE), g, tr_loader, epochs, lambda_sp=0.3, lambda_tv=tv)
+            acc.setdefault(name, []).append(torch.sigmoid(g.z_main / g.tau).detach().view(H, W).cpu().numpy())
+    maps = {k: np.mean(v, 0) for k, v in acc.items()}
+    maps["_input"] = inp
     return maps
 
 
 def fig_panel(maps, path):
-    fig, axes = plt.subplots(3, 3, figsize=(9, 5.2))
-    ax = axes.flat[0]
+    fig, axes = plt.subplots(2, 5, figsize=(12, 5)); fl = axes.flat
+    ax = fl[0]
     ax.imshow(maps["_input"], cmap="gray", aspect="auto")
-    ax.contour(SIGNAL, [0.5], colors="lime", linewidths=1.2)
+    ax.contour(SIGNAL, [0.5], colors="white", linewidths=1.2)
     ax.contour(DISTRACT, [0.5], colors="red", linewidths=1.2, linestyles="--")
-    ax.set_title("Input (signal=green, distractor=red)", fontsize=9); ax.set_xticks([]); ax.set_yticks([])
-    for ax, name in zip(axes.flat[1:], PANEL):
+    ax.set_title("Input", fontsize=10); ax.set_xticks([]); ax.set_yticks([])
+    for ax, name in zip(fl[1:], PANEL):
         a = maps[name]; a = (a - a.min()) / (a.max() - a.min() + 1e-8)
-        ax.imshow(a, cmap="hot", aspect="auto")
-        ax.contour(SIGNAL, [0.5], colors="lime", linewidths=1.0)
+        ax.imshow(a, cmap="viridis", aspect="auto")
+        ax.contour(SIGNAL, [0.5], colors="white", linewidths=1.0)
         ax.contour(DISTRACT, [0.5], colors="red", linewidths=1.0, linestyles="--")
-        ax.set_title(NICE[name], fontsize=9); ax.set_xticks([]); ax.set_yticks([])
-    fig.suptitle("Attribution maps on a structured-signal example (signal = green, distractor = red dashed)",
-                 fontsize=10)
-    fig.tight_layout(rect=[0, 0, 1, 0.96]); fig.savefig(path, dpi=200, bbox_inches="tight"); plt.close(fig)
+        ax.set_title(NICE[name], fontsize=10); ax.set_xticks([]); ax.set_yticks([])
+    fig.suptitle("Per-method attribution maps on the structured-signal simulation "
+                 "(seed-averaged; signal outlined white, distractors red dashed)", fontsize=11)
+    fig.tight_layout(rect=[0, 0, 1, 0.95]); fig.savefig(path, dpi=200, bbox_inches="tight"); plt.close(fig)
 
 
 def collect_tv_pairs(epochs=60, seeds=6):
@@ -189,19 +196,18 @@ def fig_frontier(path):
 
 
 def main():
+    print("collecting per-method attribution maps (seed-averaged) ...")
+    fig_panel(collect_maps(), WRITEUP / "sim1_attributions.png")
+    # side-by-side ablation (supplement) -- from cache if present
     cache = REPO_ROOT / "results" / "sim_tv_pairs.npz"
     if cache.exists():
-        print("loading cached TV ablation pairs ...")
         z = np.load(cache)
         pairs = {g: {t: z[f"{g}_{t}"] for t in ("noTV", "TV")} for g in ("ours", "l0", "stg")}
     else:
-        print("training TV ablation pairs (averaged over seeds) ...")
         pairs = collect_tv_pairs()
         np.savez(cache, **{f"{g}_{t}": pairs[g][t] for g in pairs for t in pairs[g]})
     fig_tv_sidebyside(pairs, WRITEUP / "sim1_tv_sidebyside.png")
-    fig_faithfulness(WRITEUP / "sim1_faithfulness.png")
-    fig_frontier(WRITEUP / "sim1_frontier.png")
-    print("wrote sim1_tv_sidebyside.png, sim1_faithfulness.png, sim1_frontier.png")
+    print("wrote sim1_attributions.png, sim1_tv_sidebyside.png")
 
 
 if __name__ == "__main__":
