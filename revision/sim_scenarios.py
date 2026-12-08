@@ -76,13 +76,15 @@ def iou(imp, target, top_percentile=90):
 def sim_metrics(imp, uA, uB, dup, dis):
     """Ground-truth scores. With a duplicate present, credit the better of the two equivalent supports."""
     imp = np.abs(imp)
-    out = {"iou_distractor": iou(imp, dis), "mass_distractor": float((imp * dis).sum() / imp.sum())}
+    total = imp.sum()
+    mass = float((imp * dis).sum() / total) if total > 0 else float("nan")
+    out = {"iou_distractor": iou(imp, dis), "mass_distractor": mass}
     if dup is None:
         out["iou_signal"] = iou(imp, np.clip(uA + uB, 0, 1))
     else:
         out["iou_signal"] = max(iou(imp, np.clip(uA + uB, 0, 1)), iou(imp, np.clip(dup + uB, 0, 1)))
         mA, mD = float((imp * uA).sum() / uA.sum()), float((imp * dup).sum() / dup.sum())
-        out["dup_share"] = mD / max(mA + mD, 1e-9)         # 0.5 = mask splits credit across the copies
+        out["dup_share"] = mD / (mA + mD) if mA + mD > 0 else float("nan")
         out["iou_both_copies"] = iou(imp, np.clip(uA + dup + uB, 0, 1))
     return out
 

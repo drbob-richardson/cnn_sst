@@ -1,0 +1,17 @@
+{
+  "scope": "Partial historical record from the analysis notes, not a verified environment export.",
+  "packages": {
+    "torch": "2.14",
+    "numpy": "2.5"
+  },
+  "version_precision": "Recorded major and minor versions only. Patch versions were not retained.",
+  "hardware": "CPU server reported as having 256 CPUs. No GPU was used.",
+  "unrecorded": [
+    "Python version",
+    "SciPy version",
+    "scikit-learn version",
+    "Captum version",
+    "remaining package versions",
+    "CPU model and physical core count"
+  ]
+}

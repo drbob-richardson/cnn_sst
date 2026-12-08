@@ -4,7 +4,9 @@ Seeds regenerate the data here, so they are independent replicates: paired Wilco
 TV-Mask has a floor of p ~ 6e-5 at n = 15. Reports, per scenario: signal IoU and distractor IoU against
 the known regions, test accuracy / F1, and how often the pre-committed 1-SE rule moved the pick away
 from the validation argmax. For the redundant scenario it also reports dup_share, the fraction of mask
-mass on the duplicate copy (0.5 = credit split evenly between the two equivalent supports).
+mass on the duplicate copy (0.5 = credit split evenly between the two nearly equivalent supports).
+Copy share is undefined when both regions have zero importance. Saved maps are checked so that
+older result records, which encoded this case as zero, are summarized consistently with the paper.
 
 Usage:  .venv/bin/python revision/sim_summary.py
 """
@@ -31,10 +33,21 @@ def main():
     for p in sorted((OUT / "sim").glob("*_s*.json")):
         if p.name.endswith("_maps.npz"):
             continue
-        rows += json.loads(p.read_text())
+        records = json.loads(p.read_text())
+        redundant = [r for r in records if r["scenario"] == "redundant" and "dup_share" in r]
+        if redundant:
+            from revision.sim_scenarios import regions
+            group_a, _, duplicate, _ = regions("redundant")
+            support = np.clip(sum(group_a) + sum(duplicate), 0, 1)
+            with np.load(p.with_name(p.stem + "_maps.npz")) as maps:
+                for r in redundant:
+                    if not np.any(np.abs(maps[r["method"]])[support > 0]):
+                        r["dup_share"] = np.nan
+        rows += records
     df = pd.DataFrame(rows)
     df.to_csv(OUT / "sim_all.csv", index=False)
     pd.set_option("display.width", 220)
+    summary_rows = []
     for sc, g in df.groupby("scenario"):
         print(f"\n=== {sc} ({g.seed.nunique()} seeds) ===")
         ref = g[g.method == REF].set_index("seed")
@@ -55,14 +68,18 @@ def main():
                     if (d != 0).any() else np.nan
             if "dup_share" in s and s.dup_share.notna().any():
                 rec["dup_share"] = s.dup_share.mean()
+                rec["dup_share_n"] = int(s.dup_share.notna().sum())
             if "n_tied" in s and s.n_tied.notna().any():
                 rec["n_tied"] = s.n_tied.mean()
                 rec["rule_moved"] = float(np.mean([str(a) != f"({b}, {c})" for a, b, c in
                                                    zip(s.argmax_cfg, s.lam_sp, s.lam_tv)]))
             out.append(rec)
+        summary_rows.extend({"scenario": sc, **r} for r in out)
         print(pd.DataFrame(out).round(3).to_string(index=False))
+    pd.DataFrame(summary_rows).to_csv(OUT / "sim_summary.csv", index=False)
     print(f"\n(ref for paired tests = {REF}; n = 15 seeds)")
     print(f"-> {OUT / 'sim_all.csv'}")
+    print(f"-> {OUT / 'sim_summary.csv'}")
 
 
 if __name__ == "__main__":

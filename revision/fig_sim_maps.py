@@ -1,9 +1,14 @@
 """Seed-averaged attribution maps for the revised contiguous simulation (results/sim/*_maps.npz).
 No training. Writes revision/figures/sim_maps_revised.png."""
+import argparse
 import numpy as np, matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from pathlib import Path
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--out", type=Path)
+args = parser.parse_args()
 
 R = Path(__file__).resolve().parent / "results" / "sim"
 H, W = 24, 48
@@ -26,5 +31,6 @@ for a, m in zip(ax.flat, M):
     a.set_title(lab.get(m, m), fontsize=10); a.set_xticks([]); a.set_yticks([])
 ax.flat[-1].axis("off")
 fig.colorbar(im, ax=ax, shrink=0.8, label="normalized importance, mean over 15 seeds")
-out = Path(__file__).resolve().parent / "figures" / "sim_maps_revised.png"
+out = args.out or Path(__file__).resolve().parent / "figures" / "sim_maps_revised.png"
+out.parent.mkdir(parents=True, exist_ok=True)
 fig.savefig(out, dpi=160); print(out)
