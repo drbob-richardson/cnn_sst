@@ -1,0 +1,616 @@
+[
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "TV-Mask pixel",
+  "lam_sp": 0.3,
+  "lam_tv": 0.2,
+  "iou_distractor": 0.0,
+  "mass_distractor": 0.004571002908051014,
+  "iou_signal": 0.8448275862068966,
+  "acc": 0.74,
+  "f1": 0.7291666666666666,
+  "S_val": 0.8501661129568107,
+  "se": 0.1378090374266363,
+  "n_tied": 2,
+  "argmax_cfg": "(0.3, 0.2)",
+  "candidates": [
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.0,
+    "val_acc": 0.85,
+    "S_val": 0.623892773892774
+   },
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.01,
+    "val_acc": 0.85,
+    "S_val": 0.6422811059907833
+   },
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.05,
+    "val_acc": 0.85,
+    "S_val": 0.8024719101123596
+   },
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.2,
+    "val_acc": 0.86,
+    "S_val": 0.8725423728813558
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.0,
+    "val_acc": 0.84,
+    "S_val": 0.7655211912943872
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.01,
+    "val_acc": 0.85,
+    "S_val": 0.6773041474654377
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.05,
+    "val_acc": 0.85,
+    "S_val": 0.8277715565509519
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.2,
+    "val_acc": 0.86,
+    "S_val": 0.8628248587570619
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.0,
+    "val_acc": 0.84,
+    "S_val": 0.7902634593356243
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.01,
+    "val_acc": 0.85,
+    "S_val": 0.7783389450056118
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.05,
+    "val_acc": 0.86,
+    "S_val": 0.8032150776053215
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.2,
+    "val_acc": 0.86,
+    "S_val": 0.8420581655480982
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.768903803131991
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.01,
+    "val_acc": 0.86,
+    "S_val": 0.7826086956521738
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.05,
+    "val_acc": 0.87,
+    "S_val": 0.8354051054384019
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.2,
+    "val_acc": 0.88,
+    "S_val": 0.8501661129568107
+   }
+  ]
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "TV-Mask 2x2",
+  "lam_sp": 0.3,
+  "lam_tv": 0.05,
+  "iou_distractor": 0.0,
+  "mass_distractor": 0.015314096584916115,
+  "iou_signal": 0.7258064516129032,
+  "acc": 0.72,
+  "f1": 0.7021276595744681,
+  "S_val": 0.7807734806629835,
+  "se": 0.11601013544578034,
+  "n_tied": 9,
+  "argmax_cfg": "(0.1, 0.05)",
+  "candidates": [
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.7156075808249722
+   },
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.01,
+    "val_acc": 0.85,
+    "S_val": 0.8060710194730812
+   },
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.05,
+    "val_acc": 0.86,
+    "S_val": 0.779035874439462
+   },
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.2,
+    "val_acc": 0.86,
+    "S_val": 0.455732122587968
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.0,
+    "val_acc": 0.85,
+    "S_val": 0.7815489749430524
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.01,
+    "val_acc": 0.85,
+    "S_val": 0.7398437499999999
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.05,
+    "val_acc": 0.86,
+    "S_val": 0.7716201117318434
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.2,
+    "val_acc": 0.86,
+    "S_val": 0.46047565118912803
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.7732004429678847
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.01,
+    "val_acc": 0.86,
+    "S_val": 0.7370288248337029
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.05,
+    "val_acc": 0.86,
+    "S_val": 0.8130580357142859
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.2,
+    "val_acc": 0.86,
+    "S_val": 0.3646017699115044
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.0,
+    "val_acc": 0.87,
+    "S_val": 0.7910299003322259
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.01,
+    "val_acc": 0.87,
+    "S_val": 0.7682522123893806
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.05,
+    "val_acc": 0.87,
+    "S_val": 0.7807734806629835
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.2,
+    "val_acc": 0.87,
+    "S_val": 0.3906873614190688
+   }
+  ]
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "TV-Mask 4x4",
+  "lam_sp": 0.1,
+  "lam_tv": 0.05,
+  "iou_distractor": 0.0,
+  "mass_distractor": 0.002421201439574361,
+  "iou_signal": 0.477124183006536,
+  "acc": 0.71,
+  "f1": 0.6881720430107527,
+  "S_val": 0.7623608017817373,
+  "se": 0.10911314306947388,
+  "n_tied": 4,
+  "argmax_cfg": "(0.3, 0.0)",
+  "candidates": [
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.7781354051054383
+   },
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.01,
+    "val_acc": 0.86,
+    "S_val": 0.8202247191011235
+   },
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.05,
+    "val_acc": 0.86,
+    "S_val": 0.7356580427446568
+   },
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.2,
+    "val_acc": 0.84,
+    "S_val": 0.5525655644241733
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.827
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.01,
+    "val_acc": 0.86,
+    "S_val": 0.8189944134078211
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.05,
+    "val_acc": 0.86,
+    "S_val": 0.8070786516853933
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.2,
+    "val_acc": 0.84,
+    "S_val": 0.5501714285714285
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.8234184239733628
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.01,
+    "val_acc": 0.87,
+    "S_val": 0.8189159292035398
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.05,
+    "val_acc": 0.88,
+    "S_val": 0.7623608017817373
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.2,
+    "val_acc": 0.85,
+    "S_val": 0.5713800904977375
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.0,
+    "val_acc": 0.88,
+    "S_val": 0.8617449664429531
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.01,
+    "val_acc": 0.87,
+    "S_val": 0.8266443701226311
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.05,
+    "val_acc": 0.85,
+    "S_val": 0.8230596175478064
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.2,
+    "val_acc": 0.83,
+    "S_val": 0.6051977401129944
+   }
+  ]
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "Mask pixel (no TV)",
+  "lam_sp": 0.3,
+  "lam_tv": 0.0,
+  "iou_distractor": 0.0,
+  "mass_distractor": 0.011915425769984722,
+  "iou_signal": 0.6335877862595419,
+  "acc": 0.75,
+  "f1": 0.7422680412371134,
+  "S_val": 0.768903803131991,
+  "se": 0.12209011819294908,
+  "n_tied": 1,
+  "argmax_cfg": "(0.3, 0.0)",
+  "candidates": [
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.0,
+    "val_acc": 0.85,
+    "S_val": 0.623892773892774
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.0,
+    "val_acc": 0.84,
+    "S_val": 0.7655211912943872
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.0,
+    "val_acc": 0.84,
+    "S_val": 0.7902634593356243
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.768903803131991
+   }
+  ]
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "Mask 2x2 (no TV)",
+  "lam_sp": 0.3,
+  "lam_tv": 0.0,
+  "iou_distractor": 0.0,
+  "mass_distractor": 0.012974915094673634,
+  "iou_signal": 0.6984126984126984,
+  "acc": 0.72,
+  "f1": 0.7021276595744681,
+  "S_val": 0.7910299003322259,
+  "se": 0.11793041694402098,
+  "n_tied": 3,
+  "argmax_cfg": "(0.3, 0.0)",
+  "candidates": [
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.7156075808249722
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.0,
+    "val_acc": 0.85,
+    "S_val": 0.7815489749430524
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.7732004429678847
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.0,
+    "val_acc": 0.87,
+    "S_val": 0.7910299003322259
+   }
+  ]
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "Mask 4x4 (no TV)",
+  "lam_sp": 0.3,
+  "lam_tv": 0.0,
+  "iou_distractor": 0.0,
+  "mass_distractor": 0.0009109441307373345,
+  "iou_signal": 0.547945205479452,
+  "acc": 0.71,
+  "f1": 0.6881720430107527,
+  "S_val": 0.8617449664429531,
+  "se": 0.10911314306947388,
+  "n_tied": 1,
+  "argmax_cfg": "(0.3, 0.0)",
+  "candidates": [
+   {
+    "lam_sp": 0.001,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.7781354051054383
+   },
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.827
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.0,
+    "val_acc": 0.86,
+    "S_val": 0.8234184239733628
+   },
+   {
+    "lam_sp": 0.3,
+    "lam_tv": 0.0,
+    "val_acc": 0.88,
+    "S_val": 0.8617449664429531
+   }
+  ]
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "L0 gate",
+  "lam_sp": 0.1,
+  "lam_tv": 0.0,
+  "iou_distractor": 0.0,
+  "mass_distractor": 0.04744456708431244,
+  "iou_signal": 0.712,
+  "acc": 0.64,
+  "f1": 0.5813953488372093,
+  "S_val": 0.8542606516290728,
+  "se": 0.14495048578151393,
+  "n_tied": 2,
+  "argmax_cfg": "(0.1, 0.0)",
+  "candidates": [
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.0,
+    "val_acc": 0.8,
+    "S_val": 0.8457178841309827
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.0,
+    "val_acc": 0.79,
+    "S_val": 0.8542606516290728
+   },
+   {
+    "lam_sp": 1.0,
+    "lam_tv": 0.0,
+    "val_acc": 0.78,
+    "S_val": 0.8874689826302731
+   }
+  ]
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "STG gate",
+  "lam_sp": 0.1,
+  "lam_tv": 0.0,
+  "iou_distractor": 0.0,
+  "mass_distractor": 0.03645605966448784,
+  "iou_signal": 0.6335877862595419,
+  "acc": 0.66,
+  "f1": 0.6136363636363636,
+  "S_val": 0.787471264367816,
+  "se": 0.12118985916620387,
+  "n_tied": 2,
+  "argmax_cfg": "(0.1, 0.0)",
+  "candidates": [
+   {
+    "lam_sp": 0.01,
+    "lam_tv": 0.0,
+    "val_acc": 0.84,
+    "S_val": 0.7577514792899408
+   },
+   {
+    "lam_sp": 0.1,
+    "lam_tv": 0.0,
+    "val_acc": 0.85,
+    "S_val": 0.787471264367816
+   },
+   {
+    "lam_sp": 1.0,
+    "lam_tv": 0.0,
+    "val_acc": 0.75,
+    "S_val": 0.8521637426900586
+   }
+  ]
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "Attention",
+  "lam_sp": 0.0,
+  "lam_tv": 0.0,
+  "iou_distractor": 0.1836734693877551,
+  "mass_distractor": 0.05508723855018616,
+  "iou_signal": 0.712,
+  "acc": 0.65,
+  "f1": 0.5977011494252874,
+  "S_val": 0.811543450064851
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "Saliency",
+  "lam_sp": NaN,
+  "lam_tv": NaN,
+  "iou_distractor": 0.16,
+  "mass_distractor": 0.06438681483268738,
+  "iou_signal": 0.6212121212121212,
+  "acc": 0.68,
+  "f1": 0.6521739130434783,
+  "S_val": 0.8899746192893401
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "Integrated Grad",
+  "lam_sp": NaN,
+  "lam_tv": NaN,
+  "iou_distractor": 0.11538461538461539,
+  "mass_distractor": 0.11867931485176086,
+  "iou_signal": 0.8448275862068966,
+  "acc": 0.68,
+  "f1": 0.6521739130434783,
+  "S_val": 0.9435279187817259
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "Gradient SHAP",
+  "lam_sp": NaN,
+  "lam_tv": NaN,
+  "iou_distractor": 0.11538461538461539,
+  "mass_distractor": 0.11880354583263397,
+  "iou_signal": 0.8448275862068966,
+  "acc": 0.68,
+  "f1": 0.6521739130434783,
+  "S_val": 0.942005076142132
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "Grad-CAM",
+  "lam_sp": NaN,
+  "lam_tv": NaN,
+  "iou_distractor": 0.1917808219178082,
+  "mass_distractor": 0.18741795420646667,
+  "iou_signal": 0.6850393700787402,
+  "acc": 0.68,
+  "f1": 0.6521739130434783,
+  "S_val": 0.7701776649746193
+ },
+ {
+  "scenario": "contiguous",
+  "seed": 7,
+  "method": "Ungated CNN",
+  "lam_sp": NaN,
+  "lam_tv": NaN,
+  "acc": 0.68,
+  "f1": 0.6521739130434783
+ }
+]

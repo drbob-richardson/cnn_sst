@@ -1,20 +1,21 @@
-# Core scientific stack
-numpy
-pandas
-xarray
-netCDF4          # NetCDF backend for xarray (reading sst.mon.mean.nc)
+# Versions used for the main application runs (Appendix A of the paper).
+# The simulations used a server with torch 2.14 and numpy 2.5.
+numpy==1.26.4
+scipy==1.12.0
+pandas==2.2.3
+scikit-learn==1.4.2
+torch==2.4.1
+captum==0.9.0
+matplotlib==3.10.6
+cartopy==0.26.0     # coastlines in the map figure (revision/fig_maps.py)
 
-# Deep learning
-torch
-scikit-learn
+# Reading WeatherBench 2 from Google Cloud Storage
+xarray==2023.6.0
+zarr==3.1.5
+gcsfs==2026.5.0
 
-# Interpretability (used by masking/simulation_study_1.py)
-captum
-
-# Plotting / media
-matplotlib
-opencv-python    # cv2, used by saliency/make_saliency_movie.py
-
-# Notebooks
+# Earlier El Nino work only (not used in the paper)
+netCDF4
+opencv-python
 jupyter
 seaborn

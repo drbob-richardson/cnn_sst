@@ -1,0 +1,29 @@
+PENALTY WARM-UP STUDY   pre-committed in PRECOMMIT_WARM.md
+ANCHOR (pen_warm=0 vs cap cell): anchor: val 0.7965528258/0.7965528258 epoch 14/14 max|d state| 0.00e+00 -> ANCHOR PASS
+
+arm         readout    agree  consF consF-lr  consS   gAUC    ep    |z|   range  pen@ep  picks seed0 / seed1
+base (W=0)  TV R0      0.472  0.549    0.492  0.650  0.818   6.8  0.062   0.036    1.00  [0.5, 0.2, 0.2, 0.2, 0.5, 0.2] / [0.05, 0.5, 0.05, 0.2, 0.5, 0.2]
+            TV R2b     0.540  0.724    0.719  0.794
+            TV R2e     0.517  0.668    0.652  0.746
+            Sal R0     0.415  0.763    0.645  0.784
+            Sal R2e    0.461  0.819    0.720  0.835
+
+W=1         TV R0      0.469  0.583    0.548  0.675  0.819   5.5  0.049   0.019    1.00  [0.5, 0.2, 0.5, 0.5, 0.5, 0.2] / [0.05, 0.5, 0.2, 0.2, 0.5, 0.2]
+            TV R2b     0.574  0.785    0.782  0.790
+            TV R2e     0.558  0.756    0.746  0.802
+
+W=3         TV R0      0.498  0.667    0.637  0.691  0.817   4.9  0.036   0.017    0.86  [0.5, 0.5, 0.5, 0.5, 1.0, 0.5] / [0.2, 1.0, 0.2, 0.2, 1.0, 0.5]
+            TV R2b     0.594  0.815    0.803  0.820
+            TV R2e     0.589  0.814    0.800  0.850
+
+W=10        TV R0      0.487  0.614    0.584  0.630  0.816   6.7  0.032   0.023    0.51  [0.5, 1.0, 0.5, 1.0, 1.0, 1.0] / [1.0, 1.0, 0.2, 0.5, 0.2, 1.0]
+            TV R2b     0.541  0.722    0.687  0.777
+            TV R2e     0.541  0.728    0.691  0.794
+
+pen@ep = mean penalty factor in force at the end of the selected epoch. Saliency is shared by all arms.
+
+PREDICTIONS / ADOPTION (vs base, single-run R0; a: lat-rm cons +0.03; b: agree not -0.03; c: AUROC not -0.01)
+  W=1    agree -0.002  lat-rm cons +0.056  across-seed +0.025  AUROC +0.000  |z| 0.062->0.049  range 0.036->0.019  => ADOPTABLE (author decides)
+  W=3    agree +0.026  lat-rm cons +0.146  across-seed +0.041  AUROC -0.001  |z| 0.062->0.036  range 0.036->0.017  => ADOPTABLE (author decides)
+  W=10   agree +0.016  lat-rm cons +0.092  across-seed -0.020  AUROC -0.002  |z| 0.062->0.032  range 0.036->0.023  => ADOPTABLE (author decides)
+  predictions: 1 W=1 within noise; 2 W=3,10 raise |z| and range; 3 W=3,10 cons not > +0.03 and agreement falls; 4 |AUROC change| < 0.01

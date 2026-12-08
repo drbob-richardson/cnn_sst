@@ -1,0 +1,62 @@
+REGULARISATION STUDY  (504 of 504 cells)   pre-committed in PRECOMMIT_REG.md
+
+ANCHOR: 84 of 84 reg_anchor cells identical to the capacity sweep's c16_32 -> PASS
+
+arm         readout    agree  consF consF-lr  consS   gAUC   uAUC   ep g/u    |z|   range  picks(seed0)
+reg_anchor  TV R0      0.472  0.549    0.492  0.650  0.818  0.816  6.8/6.0  0.062   0.036  [0.5, 0.2, 0.2, 0.2, 0.5, 0.2]
+            TV R2b     0.540  0.724    0.719  0.794
+            TV R2e     0.517  0.668    0.652  0.746
+            Sal R0     0.415  0.763    0.645  0.784
+            Sal R2e    0.461  0.819    0.720  0.835
+
+reg_nobn    TV R0      0.240  0.320    0.159  0.334  0.760  0.685 38.0/21.6 0.158   0.059  [1.0, 1.0, 0.05, 0.5, 0.5, 1.0]
+            TV R2b     0.457  0.650    0.629  0.556
+            TV R2e     0.458  0.645    0.624  0.550
+            Sal R0     0.239  0.894    0.538  0.859
+            Sal R2e    0.188  0.932    0.756  0.885
+
+reg_nodrop  TV R0      0.455  0.584    0.493  0.608  0.814  0.813  1.8/1.8  0.023   0.005  [0.2, 0.2, 0.5, 0.5, 0.5, 0.5]
+            TV R2b     0.597  0.860    0.851  0.906
+            TV R2e     0.512  0.696    0.645  0.733
+            Sal R0     0.434  0.785    0.665  0.787
+            Sal R2e    0.468  0.847    0.748  0.844
+
+reg_hd05    TV R0      0.438  0.540    0.504  0.674  0.817  0.816 11.7/9.8  0.098   0.023  [0.2, 0.2, 0.5, 0.2, 0.2, 0.5]
+            TV R2b     0.544  0.761    0.755  0.908
+            TV R2e     0.521  0.731    0.727  0.885
+            Sal R0     0.451  0.799    0.694  0.828
+            Sal R2e    0.486  0.848    0.762  0.879
+
+reg_sd01    TV R0      0.424  0.505    0.503  0.580  0.818  0.819  4.3/4.6  0.047   0.013  [0.2, 0.2, 1.0, 0.2, 1.0, 0.05]
+            TV R2b     0.555  0.761    0.776  0.823
+            TV R2e     0.487  0.609    0.624  0.654
+            Sal R0     0.428  0.789    0.683  0.840
+            Sal R2e    0.478  0.844    0.758  0.877
+
+reg_sd03    TV R0      0.475  0.628    0.594  0.746  0.821  0.822 13.8/14.1 0.130   0.059  [0.05, 0.2, 0.2, 0.5, 0.5, 0.5]
+            TV R2b     0.536  0.789    0.772  0.900
+            TV R2e     0.521  0.749    0.727  0.877
+            Sal R0     0.410  0.814    0.731  0.889
+            Sal R2e    0.485  0.856    0.789  0.917
+
+agree = Pearson vs ref_cont; consF = across-fold, consF-lr = across-fold with latitude profile removed;
+consS = across-seed, same fold; gAUC/uAUC = gated/ungated test AUROC; ep = selected epoch; range = mask max-min.
+
+PREDICTIONS, SCORED (vs reg_anchor)
+  reg_nobn    epoch 6.8->38.0  |z| 0.062->0.158  AUROC -0.058  lat-rm cons gain: TV -0.333, saliency -0.107
+  reg_nodrop  epoch 6.8->1.8  |z| 0.062->0.023  AUROC -0.004  lat-rm cons gain: TV +0.002, saliency +0.020
+  reg_hd05    epoch 6.8->11.7  |z| 0.062->0.098  AUROC -0.001  lat-rm cons gain: TV +0.013, saliency +0.049
+  reg_sd01    epoch 6.8->4.3  |z| 0.062->0.047  AUROC -0.000  lat-rm cons gain: TV +0.012, saliency +0.038
+  reg_sd03    epoch 6.8->13.8  |z| 0.062->0.130  AUROC +0.002  lat-rm cons gain: TV +0.102, saliency +0.087
+  1: stronger dropout (hd05, sd01, sd03) -> later epoch, larger |z|; nodrop the opposite
+  2: dropout's consistency gain for TV-Mask no larger than for saliency
+  3: nobn collapses the mask or changes little
+  4: |AUROC change| < 0.01 except possibly nobn
+
+ADOPTION RULE vs reg_anchor, single-run R0 (a: TV lat-rm cons +0.03; b: agree not -0.03;
+c: AUROC not -0.01; d: TV-minus-saliency consistency gap does not widen)
+  reg_nobn    a fail  b fail  c fail  d fail (gap -0.153->-0.379)  => not adopted
+  reg_nodrop  a fail  b PASS  c PASS  d fail (gap -0.153->-0.172)  => not adopted
+  reg_hd05    a fail  b fail  c PASS  d fail (gap -0.153->-0.189)  => not adopted
+  reg_sd01    a fail  b fail  c PASS  d fail (gap -0.153->-0.180)  => not adopted
+  reg_sd03    a PASS  b PASS  c PASS  d PASS (gap -0.153->-0.138)  => ADOPTABLE (author decides)

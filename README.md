@@ -1,92 +1,80 @@
-# Interpretable CNNs for Spatio-Temporal SST Forecasting
+# Total-variation input masking (TV-Mask)
 
-Code for **"An Interpretable Deep Learning Framework for Spatio-Temporal
-Forecasting"** (R. Richardson, Dept. of Statistics, BYU). The paper proposes a
-**learnable input mask / gate** that co-trains with a CNN to produce sparse,
-spatially-coherent saliency maps — an *in-model* alternative to post-hoc methods
-(saliency, Integrated Gradients, SHAP, Grad-CAM) — and applies it to El Niño
-prediction from sea-surface temperature (SST).
+Code for **"Total-Variation Input Masking for Spatial Attribution, with Application to
+Precipitation Forecasting"** (R. Richardson, Department of Statistics, BYU).
 
-> **Repository status.** This repo currently contains two bodies of work:
-> 1. **The masking method** (`masking/`) — the paper's core contribution. Only
->    Simulation Study 1 and the El Niño results-aggregator are present; the El Niño
->    masking driver and Simulation Study 2 code are **missing** (see
->    [`masking/README.md`](masking/README.md)).
-> 2. **The El Niño / multi-resolution + post-hoc-saliency experiments**
->    (`experiments/`, `saliency/`) — the *precursor* work. These provide the data
->    pipeline and the baseline CNNs the paper compares its masks against.
->
-> The reorganization that produced this layout is documented in
-> [`old_files/README.md`](old_files/README.md).
+A TV-Mask is a single global input mask, trained jointly with a CNN. The mask multiplies the input
+field, `x̃ = x ⊙ m`, with `m = E_K u` and tile values `u_k = σ(z_k / τ)`. The loss is the binary
+cross-entropy plus an L1 penalty on the tile values and an L1 total-variation penalty on
+differences between neighbouring tiles, both divided by the number of tiles `M`
+(Equation 1 in the paper). The paper applies it to simulations with known signal regions and
+to forecasting top-tercile precipitation from 500 hPa geopotential in WeatherBench 2.
+
+Appendix A of the paper lists every setting (preprocessing, training, penalty grids, selection
+rule, attribution settings, seeds, software and hardware). This README says where the code is and
+which script produces each table and figure.
+
+> **Earlier El Niño work.** The repository began as an El Niño (sea-surface temperature) project.
+> That code is in `experiments/`, `saliency/`, `src/`, `notebooks/` and the `masking/sst_*.py`
+> scripts. None of it is used in the paper.
 
 ## Layout
 
 ```
-.
-├── src/                  Shared library code
-│   ├── data.py             SST loading + Niño-3.4 labeling (process_data_multi_res)
-│   └── models.py           Shared architectures (MultiResCNN)
-├── masking/              ⭐ Paper's core method (learnable input mask)
-│   ├── simulation_study_1.py      Paper §3 (PixelMaskGate vs baseline, 100 seeds)
-│   └── collect_elnino_results.py  Paper §6 results aggregator
-├── experiments/          El Niño / multi-resolution CNN experiments (precursor work)
-├── saliency/             Post-hoc saliency map + movie generation
-├── notebooks/            Data exploration + results/figure plotting
-├── results/             *.csv metrics (one per experiment)
-├── figures/             Generated saliency-map figures + movie (movie gitignored)
-├── models/              Trained weights (*.pth, gitignored)
-├── data/                SST NetCDF (gitignored — see data/README.md)
-└── old_files/           Archived duplicates / dead / superseded code
+revision/   Pipeline used for every result in the revised paper (start here)
+  common.py        data folds, preprocessing, gates, networks, training loop, post-hoc maps
+  faithfulness.py  deletion/insertion curves with conditional-Gaussian fill, block bootstrap
+  sim_scenarios.py simulation scenarios (contiguous, fragmented, redundant) and training loop
+  PRECOMMIT_*.md   analysis plans written before the corresponding runs
+masking/    Gate classes and data download used by revision/, plus the original scripts
+            (the simulation penalty sweep in Section 4.4 still uses these)
+results/, revision/results/   saved outputs (see below)
 ```
 
 ## Setup
 
 ```bash
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-# Obtain the SST data (see data/README.md)
 ```
 
-All scripts are designed to be run **from the repository root**, e.g.:
+Run every script from the repository root, for example `python revision/sim_run.py`. Results in
+the paper were produced on CPU. See Appendix A for the exact library versions.
+
+## Data
+
+The data are read anonymously from the public WeatherBench 2 bucket
+(`gs://weatherbench2/datasets/era5/1959-2022-6h-64x32_equiangular_conservative.zarr`) and cached
+in `results/`.
 
 ```bash
-python experiments/single_resolution_sweep.py
-python masking/simulation_study_1.py
+python masking/wb_pull.py                 # Z500, 2010-2021 -> results/wb_z500.npz
+python -c "import masking.wb_precip as w; w.get_precip()"   # Pacific target -> results/wb_precip_box.npz
+python revision/wb_pull_region2.py        # Central Europe target
 ```
 
-(Each script bootstraps `sys.path` to import `src`, and reads/writes data,
-results, figures, and models via repo-root-relative paths.)
+The simulations generate their own data from the seed.
 
-## Experiments and their outputs
+## Reproducing the tables and figures
 
-| Script | Model | Output | In paper? |
-|--------|-------|--------|-----------|
-| `masking/simulation_study_1.py` | `PixelMaskGate` + `SmallCNN` | `sim_outputs/simulation_results.csv` | **Yes — §3, Table 1, Fig 1** |
-| `experiments/deeper_cnn_saliency.py` | `DeeperCNN` (4 conv + BN) + post-hoc saliency | `results/deeper_cnn_results.csv`, `figures/saliency_deeper_cnn/` | Baseline lineage of the paper's El Niño `DeepCNN` (§6) |
-| `experiments/single_resolution_sweep.py` | `SimpleCNN`, lead × resolution sweep | `results/single_resolution_sweep_results.csv` | Precursor |
-| `experiments/mixed_resolution.py` | `MultiResCNN` (two-branch) | `results/mixed_resolution_results.csv` | Precursor |
-| `experiments/mixed_resolution_saliency.py` | `MultiResCNN` + saliency | `results/mixed_resolution_results.csv`, `figures/saliency_mixed_res/` | Precursor |
-| `experiments/single_res_saliency.py` | `SingleResCNN` + saliency | `results/single_res_saliency_results.csv`, `figures/saliency_single_res/` | Precursor |
-| `experiments/multi_resolution_combined.py` | `SimpleCNN`, channel-stacked resolutions | `results/multi_resolution_results.csv` | Precursor |
-| `experiments/window_lead_3dcnn.py` | `SimpleCNN3D` + temporal windows | `results/window_lead_3dcnn_results.csv` | Precursor |
-| `experiments/train_cnn_model.py` | `SimpleCNN`, single fit | `models/best_cnn_model.pth` | Utility |
-| `experiments/train_f1_model.py` | `SimpleCNN`, best-F1 checkpoint | `models/best_model_f1.pth` | Utility |
-| `saliency/multires_saliency.py` | `MultiResCNN` saliency maps | `figures/saliency_mixed_res/` | Precursor |
-| `saliency/make_saliency_movie.py` | — | `figures/saliency_movie.mp4` | Utility |
+Fits are cached per job, so an interrupted run resumes. Most runners take `--workers` and
+`--threads`.
 
-## Method (paper §2, in `masking/`)
+| Paper item | Script(s), in order | Output |
+|---|---|---|
+| Table 1, Table 2, Figure 1 (simulations) | `revision/sim_run.py --seeds 15`, then `revision/sim_summary.py`, `revision/fig_sim_maps.py` | `revision/results/sim_all.csv`, `revision/results/sim/` |
+| Figure 2 (simulation penalty sweep, Section 4.4) | `masking/sim_lambda_grid.py`, then `masking/sim_lambda_grid_fig.py` | `results/sim_lambda_grid.csv` |
+| Table 3 (predictive skill), Table 7 (regions and leads) | `revision/wb_extra.py` | `revision/results/extra_all.csv` (tables are means by region and lead) |
+| Tables 4, 5, 6, Table 8 (across periods), Figure 3 | `revision/jobs.py select`, `revision/jobs.py select_ext`, `revision/jobs.py baselines`, then `revision/rule_1se.py`, `revision/analyze_wb.py --rule 1se`, `revision/fig_maps.py --rule 1se` | `revision/results/wb_final_1se_*.csv` |
+| Table 8 (across initializations) | `revision/jobs.py seeds` (reads the selected penalties) | `revision/results/wb_seed_stability_1se.csv` |
+| Figure 4 (application penalty sweep, Section 5.6) | `masking/wb_precip_lambda.py --seeds 3`, then `masking/wb_precip_lambda_fig.py` | `results/wb_precip_lambda.csv`. Uses the original chronological split, as stated in the paper |
+| Section 5.7, second region | `revision/eu_jobs.py`, then `revision/eu_summary.py` | `revision/results/eu_report.txt` |
+| Section 5.7, fixed penalties | `revision/reg_jobs.py`, `revision/conf_jobs.py`, then `revision/fixlam_diag.py` | `revision/results/fixlam_report.txt` |
+| Section 5.7, averaging fits and other stabilizers | `revision/nuis_jobs.py`, `revision/ard_jobs.py`, then `revision/nuis_summary.py` | `revision/results/nuis_report.txt` |
+| Section 5.7, architectures | `revision/arch_jobs.py arch`, then `revision/cross_arch.py` | `revision/results/cross_arch.txt` |
+| Section 5.7, consistency reference values | `revision/consistency_floor.py` | `revision/results/consistency_floor_report.txt` |
+| Timings (Section 5.4) | `masking/timing.py` | `results/timing_wb.csv`, `results/timing_tiling.csv` |
 
-A spatial mask `m ∈ [0,1]^{H×W}` is applied to the input via a Hadamard product,
-`x̃ = x ⊙ m`, then fed to a CNN. The mask comes from per-location (or per-tile)
-learnable scores through a temperature-controlled sigmoid `mₖ = σ(zₖ/τ)`, with `τ`
-annealed over training. The loss adds sparsity and total-variation penalties:
+The `PRECOMMIT_*.md` files record the analysis plan for each study before it was run. Studies
+marked exploratory in their docstrings are reported in the paper as exploratory.
 
-```
-L = BCE(ŷ, y) + λ_sp · mean|mₖ|^γ + λ_TV · mean|mᵢ − mⱼ|^γ
-```
-
-## Reproducing the El Niño masking results (TODO)
-
-Blocked on the missing `learn_pixel_masks_loop_serial.py` (see
-[`masking/README.md`](masking/README.md)). Once recovered, it writes
-`results/lead_{k}_{gate}/` folders which `masking/collect_elnino_results.py`
-aggregates into summary CSVs.

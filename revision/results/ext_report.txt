@@ -1,0 +1,30 @@
+STUDY EXT  (24 of 24 cells)   training 1979-2021 vs 2010-2021; same val/test blocks
+Pre-committed in PRECOMMIT_ENS_EXT.md. Primary reference = each fold's ORIGINAL reference.
+
+seed fold  n_train  epoch o/e  steps e    AUROC o/e      |z| o/e       range e        coh o/e (rw)    agree o/e agree e(extref)      sal o/e
+0    0       56844    4/6         6223  0.783/0.818  0.035/0.228   0.465-0.468   0.076/0.041 (0.010)  0.432/0.503           0.547  0.424/0.513
+0    1       56844    3/3         3556  0.803/0.836  0.036/0.168   0.475-0.494   0.072/0.045 (0.013)  0.593/0.633           0.668  0.386/0.509
+0    2       56844   11/15       14224  0.836/0.889  0.097/0.514   0.389-0.445   0.070/0.037 (0.007)  0.431/0.674           0.683  0.427/0.340
+0    3       56844    2/21       19558  0.823/0.866  0.032/0.624   0.329-0.399   0.082/0.035 (0.006)  0.532/0.572           0.618  0.420/0.389
+0    4       56916    1/28       25810  0.841/0.875  0.016/0.644   0.239-0.250   0.077/0.032 (0.005)  0.447/0.229           0.261  0.404/0.411
+0    5       56788    2/5         5328  0.820/0.850  0.029/0.248   0.462-0.490   0.067/0.043 (0.011)  0.579/0.573           0.625  0.411/0.432
+1    0       56844    5/37       33782  0.773/0.816  0.043/0.653   0.002-0.004     -  /0.017 (0.004)  0.217/0.112           0.082  0.380/0.511
+1    1       56844    1/11       10668  0.805/0.837  0.023/0.403   0.423-0.486     -  /0.036 (0.008)  0.634/0.557           0.591  0.472/0.531
+1    2       56844   12/5         5334  0.836/0.873  0.110/0.251   0.461-0.509     -  /0.043 (0.011)  0.363/0.522           0.543  0.365/0.417
+1    3       56844   14/3         3556  0.829/0.870  0.125/0.180   0.474-0.506     -  /0.047 (0.013)  0.554/0.580           0.608  0.362/0.467
+1    4       56916    1/5         5340  0.834/0.864  0.016/0.206   0.470-0.471     -  /0.040 (0.011)  0.512/0.343           0.405  0.461/0.437
+1    5       56788    3/23       21312  0.822/0.857  0.041/0.640   0.300-0.364     -  /0.033 (0.005)  0.469/0.483           0.521  0.468/0.484
+
+MEANS over available (seed, fold) cells  [o = original 2010-2021 training, e = extended 1979-2021]
+  selected epoch        4.9 -> 13.5
+  test AUROC (gated)    0.817 -> 0.854
+  mean |z|              0.050 -> 0.397
+  gradient coherence    0.074 -> 0.037   (random walk at the extended steps: 0.009)
+  agreement, TV-Mask    0.480 -> 0.482   (vs extended reference: 0.513)
+  agreement, saliency   0.415 -> 0.453
+  gap TV-Mask - sal     +0.065 -> +0.028
+  seed 0 across-fold consistency, lat-removed: TV-Mask 0.495 -> 0.619; saliency 0.624 -> 0.895   (raw: TV 0.557 -> 0.617, sal 0.752 -> 0.935)
+  seed 1 across-fold consistency, lat-removed: TV-Mask 0.472 -> 0.509; saliency 0.666 -> 0.887   (raw: TV 0.537 -> 0.526, sal 0.774 -> 0.925)
+
+PREDICTION 5 (more data -> later epoch, more coherent gate gradient, larger mask range, more
+consistency, higher AUROC; no prior on agreement): scored by the means above.

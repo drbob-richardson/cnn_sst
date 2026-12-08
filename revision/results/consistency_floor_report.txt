@@ -1,0 +1,24 @@
+CEILING: the reference itself, re-estimated on each fold (mean pairwise corr over 6 folds)
+  continuous-precip reference : 0.915
+  binary-target reference     : 0.908
+
+FLOOR 1: pure noise
+  iid per cell (2048 cells)    : mean +0.000, 95% of pairs within +/-0.044
+  iid per 4x4 tile (128 tiles) : mean +0.001, 95% of pairs within +/-0.173
+
+FLOOR 2: each method's own maps, fold j rolled 16-48 cells in longitude
+         (smoothness and marginal kept, location scrambled)
+  method            actual  shifted null  null 95th pct
+  TV-Mask 4x4        0.557         0.057          0.205
+  Saliency           0.752         0.335          0.481
+  Integrated Grad    0.906         0.686          0.753
+  Grad-CAM           0.718         0.642          0.882
+  reference          0.915        -0.046          0.077
+
+ZONAL-ANOMALY CONSISTENCY: subtract each map's latitude profile (row means), then correlate
+  -- measures agreement on WHERE along a latitude band the importance sits
+  TV-Mask 4x4      zonal-anomaly corr  0.495   shifted null -0.162   share of map variance that is pure latitude profile 0.23
+  Saliency         zonal-anomaly corr  0.624   shifted null -0.183   share of map variance that is pure latitude profile 0.48
+  Integrated Grad  zonal-anomaly corr  0.679   shifted null -0.172   share of map variance that is pure latitude profile 0.74
+  Grad-CAM         zonal-anomaly corr  0.413   shifted null -0.094   share of map variance that is pure latitude profile 0.81
+  reference        zonal-anomaly corr  0.925   shifted null -0.214   share of map variance that is pure latitude profile 0.16

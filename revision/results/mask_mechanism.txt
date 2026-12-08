@@ -1,0 +1,23 @@
+fold 0: epoch 4 (910 steps)  replay exact? max|dz| = 0.00e+00
+fold 1: epoch 3 (724 steps)  replay exact? max|dz| = 0.00e+00
+fold 2: epoch 11 (2172 steps)  replay exact? max|dz| = 0.00e+00
+fold 3: epoch 2 (543 steps)  replay exact? max|dz| = 0.00e+00
+fold 4: epoch 1 (364 steps)  replay exact? max|dz| = 0.00e+00
+fold 5: epoch 2 (543 steps)  replay exact? max|dz| = 0.00e+00
+
+0. EXACTNESS: PASS -- replay reproduces every saved mask
+
+quantity                                              f0    f1    f2    f3    f4    f5     mean
+z vs accumulated DATA gradient (-sum dBCE/dz)        +0.30 +0.63 +0.71 +0.71 +0.25 +0.65  +0.542
+z vs accumulated PENALTY gradient                    -0.30 -0.61 -0.58 -0.58 -0.28 -0.59  -0.489
+z vs data gradient at the FIRST step                 +0.09 +0.10 +0.11 +0.19 +0.34 +0.26  +0.183
+gradient sign coherence |sum g|/sum|g|               +0.08 +0.07 +0.07 +0.08 +0.08 +0.07  +0.074
+  ... random-walk value for that many steps          +0.03 +0.03 +0.02 +0.03 +0.04 +0.03  +0.031
+net data push / net penalty push                     +0.80 +0.89 +0.92 +0.86 +0.80 +0.84  +0.853
+z vs |gradient x input|, same gated model            +0.17 +0.34 +0.29 +0.53 +0.32 +0.53  +0.362
+z vs signed loss-grad x input, same model            +0.22 +0.14 -0.69 +0.39 +0.15 +0.40  +0.100
+z vs |saliency|, same gated model                    +0.34 +0.65 +0.68 +0.64 +0.47 +0.73  +0.587
+z vs UNGATED saliency (the paper's comparison)       +0.33 +0.63 +0.64 +0.66 +0.47 +0.73  +0.576
+z vs reference (tile level)                          +0.49 +0.67 +0.49 +0.60 +0.51 +0.67  +0.573
+|grad x input| of gated model vs reference           +0.10 +0.06 +0.33 +0.28 +0.16 +0.19  +0.188
+ungated saliency vs reference (tile level)           +0.53 +0.47 +0.52 +0.53 +0.50 +0.50  +0.508

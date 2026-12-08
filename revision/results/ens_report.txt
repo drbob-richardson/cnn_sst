@@ -1,0 +1,68 @@
+STUDY ENS  (120 of 120 member-fold pairs complete)
+Pre-committed in PRECOMMIT_ENS_EXT.md before any cell ran.
+
+EXACTNESS ANCHOR: seed-0 full-data member vs the `epoch` study's baseline
+  fold 0: mask max|dz| = 0.00e+00   saliency max|d| = 0.00e+00
+  fold 1: mask max|dz| = 0.00e+00   saliency max|d| = 0.00e+00
+  fold 2: mask max|dz| = 0.00e+00   saliency max|d| = 0.00e+00
+  fold 3: mask max|dz| = 0.00e+00   saliency max|d| = 0.00e+00
+  fold 4: mask max|dz| = 0.00e+00   saliency max|d| = 0.00e+00
+  fold 5: mask max|dz| = 0.00e+00   saliency max|d| = 0.00e+00
+  -> PASS: every readout below starts from the saved baseline
+
+SINGLE-RUN READOUTS (mean over the 10 seed members; across-fold consistency per member)
+          readout    agree  cons raw  cons lat-rm  test AUROC     epochs (member 0)
+TV-Mask   R0         0.440     0.578        0.514       0.814   [4, 3, 11, 2, 1, 2]
+TV-Mask   R2a        0.493     0.684        0.622       0.814   [4, 3, 11, 2, 1, 2]
+TV-Mask   R2b        0.555     0.773        0.742       0.814   [4, 3, 11, 2, 1, 2]
+TV-Mask   R3         0.456     0.564        0.510       0.815    [5, 2, 4, 3, 0, 1]
+Saliency  R0         0.409     0.757        0.631       0.814  [14, 3, 11, 2, 1, 2]
+Saliency  R3         0.413     0.748        0.621       0.814    [5, 2, 4, 3, 0, 1]
+
+ENSEMBLES over disjoint member groups (standardised maps averaged); values are means over groups
+          set     K  groups   agree  cons raw  cons lat-rm
+TV-Mask   seed    1      10   0.440     0.578        0.514
+TV-Mask   seed    2       5   0.481     0.683        0.619
+TV-Mask   seed    5       2   0.519     0.778        0.726
+TV-Mask   seed   10       1   0.533     0.815        0.769
+TV-Mask   sub     1      10   0.469     0.533        0.474
+TV-Mask   sub     2       5   0.534     0.666        0.604
+TV-Mask   sub     5       2   0.583     0.782        0.734
+TV-Mask   sub    10       1   0.608     0.838        0.797
+Saliency  seed    1      10   0.409     0.757        0.631
+Saliency  seed    2       5   0.434     0.831        0.726
+Saliency  seed    5       2   0.453     0.887        0.808
+Saliency  seed   10       1   0.458     0.903        0.834
+Saliency  sub     1      10   0.412     0.677        0.511
+Saliency  sub     2       5   0.454     0.790        0.650
+Saliency  sub     5       2   0.484     0.880        0.780
+Saliency  sub    10       1   0.494     0.912        0.843
+
+SPLIT-HALF RELIABILITY within a fold (mean of members 0-4 vs 5-9 of each set), mean over folds
+  TV-Mask   seed  0.896
+  TV-Mask   sub   0.839
+  Saliency  seed  0.956
+  Saliency  sub   0.916
+
+STABILITY SELECTION: share of the 10 subsample members selecting each tile (top 10% of tiles)
+  TV-Mask    agree 0.532  cons raw 0.777  cons lat-rm 0.721
+  Saliency   agree 0.555  cons raw 0.888  cons lat-rm 0.848
+
+PREDICTIONS, SCORED
+  1. ensembling helps both, gap persists: TV-Mask lat-rm cons K=1 0.514 -> K=10 0.769; saliency 0.631 -> 0.834; gap -0.116 -> -0.065 -> SUPPORTED
+  2. R2a: cons lat-rm +0.108, agreement +0.053 -> NOT SUPPORTED
+  2. R2b: cons lat-rm +0.228, agreement +0.115 -> NOT SUPPORTED
+  3. R3 changes little: cons -0.004, agreement +0.016 -> SUPPORTED
+  4. (no prior) subsample vs seed ensemble at K=10, TV-Mask lat-rm cons: 0.797 vs 0.769
+
+ADOPTION RULE vs R0 (consistency +0.03 lat-rm, agreement not -0.03, AUROC not -0.01,
+and always shown against saliency given the same treatment)
+  R2a        cons 0.622 (PASS)  agree 0.493 (PASS)  AUROC 0.814 (PASS) => ADOPTABLE
+  R2b        cons 0.742 (PASS)  agree 0.555 (PASS)  AUROC 0.814 (PASS) => ADOPTABLE
+  R3         cons 0.510 (fail)  agree 0.456 (PASS)  AUROC 0.815 (PASS) => sensitivity only | same treatment for saliency: cons 0.621, agree 0.413
+  E-seed-10  cons 0.769 (PASS)  agree 0.533 (PASS)  AUROC 0.814 (PASS) => ADOPTABLE | same treatment for saliency: cons 0.834, agree 0.458
+  E-sub-10   cons 0.797 (PASS)  agree 0.608 (PASS)  AUROC 0.814 (PASS) => ADOPTABLE | same treatment for saliency: cons 0.843, agree 0.494
+  SS         cons 0.721 (PASS)  agree 0.532 (PASS)  AUROC 0.814 (PASS) => ADOPTABLE | same treatment for saliency: cons 0.848, agree 0.555
+
+Ensemble AUROC is the single-member value (per-sample predictions were not saved; see the
+amendment in PRECOMMIT_ENS_EXT.md). Adoption also requires the author's agreement.

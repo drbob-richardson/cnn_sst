@@ -1,0 +1,37 @@
+CAPACITY / ACTIVATION SWEEP  (840 of 840 cells)
+Pre-committed in PRECOMMIT_CAPACITY_ACT.md. Selection: 1-SE rule per (arch, seed, fold).
+
+EXACTNESS CHECKS (same machine) against identical `arch`-study cells
+  c16_32   vs arch/c16_32  val 0.7965528258/0.7965528258 epoch 14/14 -> IDENTICAL
+  d1_w8    vs arch/c8      val 0.7938353568/0.7938353568 epoch 11/11 -> IDENTICAL
+
+DEGENERATE-SE CHECK: 0 of 120 (arch, seed, fold) selections had a best-config
+  bootstrap SE > 0.5 (near-chance model inflating normalized S), where the 1-SE rule ties every
+  config and defaults to the largest lam_tv. Affected: none
+
+arch           params   conv   gAUC   uAUC  TVMask  salien     IG    diff   wins      p  stabF  stabS
+--------------------------------------------------------------------------------------------------------
+linear          2,177      0  0.725  0.619   0.290   0.126  0.027  +0.164  12/12  0.000  0.885  0.971
+d1_w4           2,225     48  0.815  0.816   0.395   0.226  0.150  +0.169  11/12  0.001  0.469  0.436
+d1_w8           4,321     96  0.815  0.814   0.402   0.230  0.103  +0.172  12/12  0.000  0.385  0.355
+d1_w16          8,513    192  0.807  0.807   0.382   0.242  0.085  +0.139  10/12  0.003  0.386  0.458
+d2_w8           1,849    696  0.810  0.811   0.418   0.473  0.263  -0.055   6/12  0.470  0.481  0.542
+d2_w16          4,721  2,544  0.819  0.819   0.448   0.448  0.201  -0.000   6/12  0.910  0.607  0.674
+d2_w32         13,921  9,696  0.818  0.815   0.495   0.413  0.195  +0.082   8/12  0.042  0.697  0.796
+c16_32          9,121  4,896  0.818  0.816   0.472   0.415  0.156  +0.057  11/12  0.021  0.549  0.650
+c16_32_gelu     9,121  4,896  0.817  0.815   0.448   0.326  0.144  +0.123  11/12  0.003  0.614  0.644
+c16_32_tanh     9,121  4,896  0.803  0.804   0.227   0.302  0.186  -0.075   3/12  0.064  0.309  0.319
+
+gAUC = gated test AUROC at the 1-SE pick; uAUC = ungated; stabF = across-fold mask correlation;
+stabS = across-seed mask correlation, same fold; p = Wilcoxon on the 12 paired diffs.
+
+PREDICTION 1: the gap widens as capacity falls, i.e. Spearman(params, gap) < 0
+  Spearman(params, gap)       = -0.071  (p 0.867)  -> direction right, not significant
+  Spearman(params, saliency)  = +0.167  (p 0.693)
+  Spearman(params, TV-Mask)   = +0.595  (p 0.120)
+  secondary, conv params only: Spearman(conv, gap) = -0.667 (p 0.071)
+
+PREDICTION 2: smooth activations help saliency more than the mask (gap shrinks vs ReLU)
+  c16_32_gelu   gap +0.123 vs ReLU +0.057 | saliency -0.089, mask -0.023 -> NOT SUPPORTED
+  c16_32_tanh   gap -0.075 vs ReLU +0.057 | saliency -0.113, mask -0.245 -> SUPPORTED
+

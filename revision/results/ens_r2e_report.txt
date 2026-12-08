@@ -1,0 +1,15 @@
+R2e (epoch-level running mean), 10 seed members, as amended before computing
+
+readout          agree  cons raw  cons lat-rm
+TV R0            0.440     0.578        0.514
+TV R2b           0.555     0.773        0.742
+TV R2e           0.515     0.719        0.677
+Sal R0           0.409     0.757        0.631
+Sal R2e          0.449     0.813        0.705
+Sal R2e-raw      0.438     0.797        0.684
+
+epochs averaged (R0 epoch + 1): TV median 4, share with e0=0 0.17; saliency median 4, share u0=0 0.18
+
+like-for-like (lat-rm cons gain over R0): TV-Mask R2e +0.162, saliency R2e +0.075
+TV R2e captures 71% of R2b's gain (+0.228)
+TV R2b vs saliency R2e (not like-for-like): cons lat-rm 0.742 vs 0.705; agree 0.555 vs 0.449

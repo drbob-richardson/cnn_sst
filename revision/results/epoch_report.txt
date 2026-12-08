@@ -1,0 +1,40 @@
+EPOCH-RULE / TEMPERATURE STUDY   (72 of 72 cells)
+Design and predictions pre-committed in PRECOMMIT_EPOCH_TAU2.md before any cell ran.
+
+EXACTNESS CONTROL (same machine): baseline arm vs the identical `arch` cell
+  val 0.794669850459 vs 0.794669850459
+  test 0.783491540834 vs 0.783491540834
+  epoch 4 vs 4
+  -> IDENTICAL: the code changes are behaviour-preserving
+
+arm                      epoch    tau  binar  valAUC  testAUC  TVMask  salien    diff  wins   stab
+----------------------------------------------------------------------------------------------------------
+baseline    [4, 3, 11, 2, 1, 2]   1.80  0.000   0.825    0.818   0.502   0.412  +0.090   6/6  0.557
+epoch_1se   [38, 38, 38, 37, 11, 34]   0.33  0.833   0.804    0.807   0.233   0.361  -0.128   1/6  0.272
+epoch_final [39, 39, 39, 39, 39, 39]   0.01  1.000   0.510    0.531   0.134   0.357  -0.223   0/6  0.054
+wd          [38, 38, 38, 38, 11, 31]   0.35  0.689   0.806    0.809   0.239   0.383  -0.144   0/6  0.297
+tau_hi      [38, 38, 38, 38, 3, 34]   0.97  0.695   0.802    0.808   0.330   0.361  -0.031   3/6  0.379
+tau_long    [116, 116, 113, 115, 11, 42]   0.57  0.667   0.799    0.795   0.220   0.351  -0.131   1/6  0.234
+
+  baseline     per-fold TV-Mask agreement [0.432, 0.593, 0.431, 0.532, 0.447, 0.579]
+  epoch_1se    per-fold TV-Mask agreement [0.143, 0.138, 0.172, 0.346, 0.28, 0.317]
+  epoch_final  per-fold TV-Mask agreement [0.118, 0.126, 0.078, 0.107, 0.187, 0.186]
+  wd           per-fold TV-Mask agreement [0.173, 0.221, 0.217, 0.324, 0.175, 0.324]
+  tau_hi       per-fold TV-Mask agreement [0.131, 0.307, 0.43, 0.42, 0.397, 0.297]
+  tau_long     per-fold TV-Mask agreement [0.106, 0.145, 0.185, 0.268, 0.276, 0.341]
+
+PREDICTIONS, SCORED
+  1. epoch_1se helps: agreement -0.270 (noise ~0.03), stability -0.285 -> NOT SUPPORTED
+  2. tau_hi does nothing: agreement +0.098 vs epoch_1se -> NOT SUPPORTED -- temperature DOES matter, re-examine R1.2b
+  2. tau_long does nothing: agreement -0.012 vs epoch_1se -> SUPPORTED (within noise)
+  3. epoch_final ~ submitted: agreement 0.134, binariness 1.000 (submitted read the mask at tau=0.01, so near-binary is expected here)
+
+ADOPTION RULE (all three required, else baseline stays)
+  epoch_1se    (a) agreement fail  (b) AUROC fail (0.807 vs 0.818)  (c) stability fail (0.272 vs 0.557)   => sensitivity analysis only
+  epoch_final  (a) agreement fail  (b) AUROC fail (0.531 vs 0.818)  (c) stability fail (0.054 vs 0.557)   => sensitivity analysis only
+  wd           (a) agreement fail  (b) AUROC PASS (0.809 vs 0.818)  (c) stability fail (0.297 vs 0.557)   => sensitivity analysis only
+  tau_hi       (a) agreement fail  (b) AUROC PASS (0.808 vs 0.818)  (c) stability fail (0.379 vs 0.557)   => sensitivity analysis only
+  tau_long     (a) agreement fail  (b) AUROC fail (0.795 vs 0.818)  (c) stability fail (0.234 vs 0.557)   => sensitivity analysis only
+
+NOTE: adoption also requires the author's agreement; this script only applies the
+pre-committed criteria. Any adopted change is disclosed in the response letter.

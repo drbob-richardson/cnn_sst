@@ -1,0 +1,38 @@
+EUROPE TEST OF FIXED lambda_tv = 0.2   pre-committed in PRECOMMIT_EU.md   (seeds 0-5, 6 folds, lead 2)
+
+rule  rd    consF-lr    min  agree  consF  consS  AUROC    ep   per-seed consF-lr
+FIX   R0       0.855  0.790  0.696  0.864  0.869  0.744   6.9   [0.86, 0.79, 0.79, 0.92, 0.88, 0.88]
+FIX   R2e      0.909  0.874  0.722  0.914  0.920  0.744   6.9   [0.89, 0.87, 0.9, 0.95, 0.93, 0.92]
+SEL   R0       0.667  0.519  0.619  0.694  0.676  0.743   7.8   [0.52, 0.59, 0.68, 0.79, 0.78, 0.64]
+SEL   R2e      0.823  0.725  0.689  0.831  0.813  0.743   7.8   [0.72, 0.74, 0.87, 0.92, 0.9, 0.78]
+SAL   R0       0.779  0.745  0.517  0.843  0.825  0.743   4.9   [0.81, 0.75, 0.75, 0.79, 0.76, 0.81]
+SAL   R2e      0.861  0.838  0.569  0.897  0.867  0.743   4.9   [0.87, 0.84, 0.84, 0.88, 0.86, 0.88]
+
+full fixed-lambda rows (cliff check):
+  fixed 0    R0   consF-lr 0.427  agree 0.361  AUROC 0.742  |z| 0.175  range 0.143
+  fixed 0    R2e  consF-lr 0.502  agree 0.385  AUROC 0.742  |z| 0.175  range 0.143
+  fixed 0.01 R0   consF-lr 0.480  agree 0.393  AUROC 0.744  |z| 0.159  range 0.134
+  fixed 0.01 R2e  consF-lr 0.573  agree 0.421  AUROC 0.744  |z| 0.159  range 0.134
+  fixed 0.05 R0   consF-lr 0.648  agree 0.570  AUROC 0.741  |z| 0.126  range 0.083
+  fixed 0.05 R2e  consF-lr 0.742  agree 0.608  AUROC 0.741  |z| 0.126  range 0.083
+  fixed 0.2  R0   consF-lr 0.855  agree 0.696  AUROC 0.744  |z| 0.088  range 0.040
+  fixed 0.2  R2e  consF-lr 0.909  agree 0.722  AUROC 0.744  |z| 0.088  range 0.040
+  fixed 0.5  R0   consF-lr 0.701  agree 0.628  AUROC 0.744  |z| 0.055  range 0.011
+  fixed 0.5  R2e  consF-lr 0.901  agree 0.708  AUROC 0.744  |z| 0.055  range 0.011
+  fixed 1    R0   consF-lr 0.275  agree 0.350  AUROC 0.743  |z| 0.042  range 0.002
+  fixed 1    R2e  consF-lr 0.763  agree 0.604  AUROC 0.743  |z| 0.042  range 0.002
+
+selected lambda counts: {0.0: 0, 0.01: 0, 0.05: 2, 0.2: 10, 0.5: 20, 1.0: 4}
+  SEL R0: same-lambda pairs 0.728 (n=35)   different-lambda pairs 0.628 (n=55)
+  SEL R2e: same-lambda pairs 0.886 (n=35)   different-lambda pairs 0.784 (n=55)
+
+PRIMARY TESTS (R0)
+  H1 FIX vs SEL consistency: d_s [0.343, 0.205, 0.108, 0.136, 0.102, 0.233]  mean +0.188 (need > 0.03), positive 6/6 (need >= 4), AUROC +0.001 (not < -0.01)  => PASS
+  H2 FIX vs SAL: consistency e_s [0.052, 0.049, 0.04, 0.131, 0.12, 0.064] mean +0.076 (need > -0.02); agreement a_s [0.133, 0.194, 0.195, 0.181, 0.247, 0.125] mean +0.179 (need > 0), positive 6/6 (need >= 4)  => PASS
+  => H1 and H2 pass: fixed 0.2 may be stated as the operating point
+
+SECONDARY (R2e, same tests)
+  H1 FIX vs SEL consistency: d_s [0.166, 0.132, 0.031, 0.022, 0.02, 0.142]  mean +0.085 (need > 0.03), positive 6/6 (need >= 4), AUROC +0.001 (not < -0.01)  => PASS
+  H2 FIX vs SAL: consistency e_s [0.024, 0.036, 0.056, 0.069, 0.065, 0.037] mean +0.048 (need > -0.02); agreement a_s [0.11, 0.182, 0.195, 0.139, 0.183, 0.108] mean +0.153 (need > 0), positive 6/6 (need >= 4)  => PASS
+
+predictions: 1 H1 passes with mean d in +0.05..+0.15; 2 H2 agreement passes, consistency coin flip; 3 cliff above 0.2

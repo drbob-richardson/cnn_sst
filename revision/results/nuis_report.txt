@@ -1,0 +1,24 @@
+INTEGRATING OUT THE CNN WEIGHTS  (EXPLORATORY; Pacific, lead 2, 6 replicates x 6 folds)
+
+readout                        consF-lr    min  agree  consS  AUROC
+shared-gate K=5 R0                0.758  0.632  0.439  0.859  0.822  ep 10.6 |z| 0.108 range 0.031  [0.78, 0.63, 0.75, 0.79, 0.81, 0.8]
+shared-gate K=5 R2e               0.827  0.812  0.485  0.921  0.822    [0.84, 0.83, 0.82, 0.82, 0.84, 0.81]
+Langevin K=1 R0                   0.609  0.496  0.448  0.736  0.813  ep 9.1 |z| 0.076 range 0.030  [0.7, 0.67, 0.52, 0.5, 0.6, 0.68]
+Langevin K=1 R2e                  0.750  0.679  0.509  0.834  0.813    [0.79, 0.72, 0.68, 0.78, 0.76, 0.77]
+
+comparators (same folds; 'avg5' = post-hoc mean of 5 independent runs, leave-one-seed-out; replicates overlap)
+TV fixed 0.2 single R0            0.665  0.530  0.481  0.777  0.815    [0.63, 0.73, 0.53, 0.75, 0.7, 0.65]
+TV fixed 0.2 single R2e           0.758  0.639  0.530  0.853           [0.77, 0.82, 0.64, 0.84, 0.76, 0.73]
+TV fixed 0.2 avg5 R0              0.822  0.792  0.531  0.989           [0.83, 0.81, 0.85, 0.79, 0.82, 0.84]
+TV fixed 0.2 avg5 R2e             0.857  0.830  0.565  0.993           [0.86, 0.85, 0.87, 0.83, 0.86, 0.87]
+saliency single R0                0.644  0.597  0.402  0.786           [0.62, 0.67, 0.6, 0.61, 0.65, 0.71]
+saliency single R2e               0.719  0.688  0.441  0.831           [0.69, 0.75, 0.7, 0.69, 0.73, 0.76]
+saliency avg5 R0                  0.808  0.804  0.442  0.990           [0.81, 0.81, 0.81, 0.81, 0.8, 0.8]
+saliency avg5 R2e                 0.839  0.836  0.474  0.992           [0.84, 0.84, 0.84, 0.84, 0.84, 0.84]
+
+ARD on the ungated CNN's head (weights integrated out by Laplace; same checkpoints as saliency)
+ARD single                        0.079  0.033  0.121  0.155  0.788  val 0.784 conv 0.36 pruned 11.6/128  [0.08, 0.05, 0.03, 0.12, 0.06, 0.14]
+ARD avg5                          0.228  0.205  0.214  0.894           [0.22, 0.25, 0.23, 0.21, 0.25, 0.2]
+ARDs single                       0.511  0.429  0.349  0.849  0.792  val 0.787 conv 1.54e-06 pruned 0.0/128  [0.47, 0.51, 0.43, 0.61, 0.49, 0.55]
+ARDs avg5                         0.717  0.703  0.371  0.993           [0.71, 0.73, 0.73, 0.7, 0.71, 0.72]
+stage-1 (ungated) test AUROC 0.815
