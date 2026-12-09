@@ -10,7 +10,7 @@ differences between neighbouring tiles, both divided by the number of tiles `M`
 (Equation 1 in the paper). The paper applies it to simulations with known signal regions and
 to forecasting top-tercile precipitation from 500 hPa geopotential in WeatherBench 2.
 
-Appendix A collects the preprocessing, training, penalty grids, selection rule, attribution
+Section S1 of the paper's Supporting Information collects the preprocessing, training, penalty grids, selection rule, attribution
 settings, seeds and computing details for the main comparisons. The `PRECOMMIT_*.md` files give
 the protocols for the additional studies. This README links the reported tables and figures to
 their fitting and analysis scripts.
@@ -29,7 +29,7 @@ revision/   Pipeline for the revised comparisons and additional studies (start h
   sim_scenarios.py simulation scenarios (contiguous, fragmented, redundant) and training loop
   PRECOMMIT_*.md   analysis plans written before the corresponding runs
 masking/    Gate classes and data download used by revision/, plus the original scripts
-            (the simulation penalty sweep in Section 4.4 still uses these)
+            (the descriptive penalty sweeps in Supporting Information S2 and S3 still use these)
 results/, revision/results/   saved outputs (see below)
 ```
 
@@ -78,15 +78,15 @@ Fits are cached per job, so an interrupted run resumes. Most runners take `--wor
 | Paper item | Script(s), in order | Output |
 |---|---|---|
 | Table 1, Table 2, Figure 1 (simulations) | `revision/sim_run.py --seeds 15`, then `revision/sim_summary.py`, `revision/fig_sim_maps.py` | `revision/results/sim_all.csv`, `revision/results/sim_summary.csv`, `revision/figures/sim_maps_revised.png` |
-| Figure 2 (simulation penalty sweep, Section 4.4) | `masking/sim_lambda_grid.py`, then `masking/sim_lambda_grid_fig.py` | `results/sim_lambda_grid.csv` |
-| Table 3 (predictive skill), Table 7 (regions and leads) | `revision/wb_extra.py` | `revision/results/extra_all.csv` (tables are means by region and lead) |
-| Tables 4, 5, 6, Table 8 (across periods), Figure 3 | `revision/jobs.py select`, `revision/jobs.py select_ext`, `revision/jobs.py baselines`, then `revision/rule_1se.py`, `revision/analyze_wb.py --rule 1se`, `revision/fig_maps.py --rule 1se` | `revision/results/wb_final_1se_*.csv` |
-| Table 8 (across initializations) | After the primary analysis above, run `revision/jobs.py seeds`, then `revision/seed_stability.py --rule 1se` | `revision/results/wb_seed_stability_1se.csv` |
-| Figure 4 (application penalty sweep, Section 5.6) | `masking/wb_precip_lambda.py --seeds 3`, then `masking/wb_precip_lambda_fig.py` | `results/wb_precip_lambda.csv`. Uses the original chronological split, as stated in the paper |
+| Figure S1 (simulation penalty sweep, Supporting Information S2; summarized in Section 4.4) | `masking/sim_lambda_grid.py`, then `masking/sim_lambda_grid_fig.py` | `results/sim_lambda_grid.csv` |
+| Table 3 (predictive skill), Table 6 (regions and leads) | `revision/wb_extra.py` | `revision/results/extra_all.csv` (tables are means by region and lead) |
+| Table 4 (agreement), Table 5 (deletion and insertion), Table S1 (binary reference), Table 7 (across periods), Figure 2 | `revision/jobs.py select`, `revision/jobs.py select_ext`, `revision/jobs.py baselines`, then `revision/rule_1se.py`, `revision/analyze_wb.py --rule 1se`, `revision/fig_maps.py --rule 1se` | `revision/results/wb_final_1se_*.csv` |
+| Table 7 (across initializations) | After the primary analysis above, run `revision/jobs.py seeds`, then `revision/seed_stability.py --rule 1se` | `revision/results/wb_seed_stability_1se.csv` |
+| Figure S2 (application penalty sweep, Supporting Information S3; summarized in Section 5.6) | `masking/wb_precip_lambda.py --seeds 3`, then `masking/wb_precip_lambda_fig.py` | `results/wb_precip_lambda.csv`. Uses the original chronological split, as stated in the paper |
 | Section 5.7, second region | `revision/eu_jobs.py`, then `revision/eu_summary.py` | `revision/results/eu_report.txt` |
 | Section 5.7, fixed penalties | `revision/reg_jobs.py`, `revision/conf_jobs.py`, then `revision/fixlam_diag.py` | `revision/results/fixlam_report.txt` |
-| Section 5.7, averaging fits and other stabilizers | `revision/nuis_jobs.py`, `revision/ard_jobs.py`, then `revision/nuis_summary.py` | `revision/results/nuis_report.txt` |
-| Section 5.7, architectures | `revision/arch_jobs.py arch`, then `revision/cross_arch.py` | `revision/results/cross_arch.txt` |
+| Section 5.7 and Supporting Information S5, averaging fits and other stabilizers | `revision/nuis_jobs.py`, `revision/ard_jobs.py`, then `revision/nuis_summary.py` | `revision/results/nuis_report.txt` |
+| Section 5.7 and Supporting Information S5, architectures | `revision/arch_jobs.py arch`, then `revision/cross_arch.py` | `revision/results/cross_arch.txt` |
 | Section 5.7, consistency reference values | `revision/consistency_floor.py` | `revision/results/consistency_floor_report.txt` |
 | Timings (Section 5.4) | `masking/timing.py` | `results/timing_wb.csv`, `results/timing_tiling.csv` |
 
